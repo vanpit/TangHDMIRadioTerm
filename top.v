@@ -5,21 +5,12 @@ module top(
     input wire uart_rx,
     output wire uart_tx,
     output wire uart_led_n,
-    inout wire edid_scl,
-    inout wire edid_sda,
     output wire tmds_clk_p,
     output wire tmds_clk_n,
     output wire [2:0] tmds_d_p,
     output wire [2:0] tmds_d_n
 );
     wire serial_clk, pixel_clk, locked;
-    wire [5:0] pll_idsel, pll_fbsel;
-    wire mode_valid;
-    wire [11:0] h_active, h_total, h_sync_start, h_sync_end;
-    wire [11:0] v_active, v_total, v_sync_start, v_sync_end;
-    wire h_sync_positive, v_sync_positive;
-    reg [14:0] pll_settle = 0;
-    reg mode_valid_d = 0;
     wire [7:0] received_byte;
     wire received_valid;
     wire identify_request;
@@ -54,37 +45,16 @@ module top(
         .clk(clk), .request(identify_request), .tx(uart_tx)
     );
 
-    edid_reader display_edid (
-        .clk(clk), .reset(1'b0), .ddc_scl(edid_scl), .ddc_sda(edid_sda),
-        .mode_valid(mode_valid),
-        .h_active(h_active), .h_total(h_total),
-        .h_sync_start(h_sync_start), .h_sync_end(h_sync_end),
-        .h_sync_positive(h_sync_positive),
-        .v_active(v_active), .v_total(v_total),
-        .v_sync_start(v_sync_start), .v_sync_end(v_sync_end),
-        .v_sync_positive(v_sync_positive),
-        .pll_idsel(pll_idsel), .pll_fbsel(pll_fbsel)
-    );
-
-    always @(posedge clk) begin
-        mode_valid_d <= mode_valid;
-        if (mode_valid && !mode_valid_d)
-            pll_settle <= 15'd27000;
-        else if (pll_settle != 0)
-            pll_settle <= pll_settle - 1'b1;
-    end
-
-    wire pixel_reset = !locked || pll_settle != 0;
+    wire pixel_reset = !locked;
 
     rPLL #(
         .FCLKIN("27"),
-        .IDIV_SEL(2), .FBDIV_SEL(13), .ODIV_SEL(4),
-        .DYN_IDIV_SEL("true"), .DYN_FBDIV_SEL("true"),
+        .IDIV_SEL(3), .FBDIV_SEL(54), .ODIV_SEL(2),
         .DEVICE("GW2AR-18C")
     ) pll (
         .CLKIN(clk), .CLKOUT(serial_clk), .LOCK(locked),
         .RESET(1'b0), .RESET_P(1'b0), .CLKFB(1'b0),
-        .FBDSEL(pll_fbsel), .IDSEL(pll_idsel), .ODSEL(6'b0),
+        .FBDSEL(6'b0), .IDSEL(6'b0), .ODSEL(6'b0),
         .PSDA(4'b0), .DUTYDA(4'b0), .FDLY(4'b0)
     );
     CLKDIV #(.DIV_MODE("5"), .GSREN("false")) divider (
@@ -96,12 +66,12 @@ module top(
     wire [23:0] rgb;
     video picture (
         .clk(pixel_clk), .reset(pixel_reset),
-        .h_active(h_active), .h_total(h_total),
-        .h_sync_start(h_sync_start), .h_sync_end(h_sync_end),
-        .h_sync_positive(h_sync_positive),
-        .v_active(v_active), .v_total(v_total),
-        .v_sync_start(v_sync_start), .v_sync_end(v_sync_end),
-        .v_sync_positive(v_sync_positive),
+        .h_active(12'd1280), .h_total(12'd1650),
+        .h_sync_start(12'd1390), .h_sync_end(12'd1430),
+        .h_sync_positive(1'b1),
+        .v_active(12'd720), .v_total(12'd750),
+        .v_sync_start(12'd725), .v_sync_end(12'd730),
+        .v_sync_positive(1'b1),
         .callsign(callsign), .callsign_length(callsign_length),
         .frequency(frequency), .frequency_length(frequency_length),
         .hsync(hs), .vsync(vs),

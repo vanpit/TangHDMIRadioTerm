@@ -13,6 +13,7 @@ $simulations = @(
     @{ Top = 'callsign_protocol_sim'; Files = @('callsign_protocol_sim.v', 'callsign_protocol.v') },
     @{ Top = 'device_id_response_sim'; Files = @('device_id_response_sim.v', 'callsign_protocol.v', 'device_id_response.v', 'uart_rx.v', 'uart_tx.v') },
     @{ Top = 'video_sim'; Files = @('video_sim.v', 'video.v') },
+    @{ Top = 'top_sim'; Files = @('top_sim.v', 'top.v', 'video.v', 'tmds.v', 'uart_rx.v', 'uart_tx.v', 'device_id_response.v', 'uart_activity_led.v', 'callsign_protocol.v') },
     @{ Top = 'edid_reader_sim'; Files = @('edid_reader_sim.v', 'edid_reader.v') }
 )
 foreach ($simulation in $simulations) {

@@ -2,13 +2,13 @@
 
 This FPGA design reads a callsign frame from the board's onboard USB-UART
 bridge at 115200 baud and displays the callsign centered on the HDMI output.
-The supplied logo is shown small at the top-right while a callsign is set; in
-the cleared state it is centered at 480x480 pixels, preserving its aspect
-ratio. Callsigns use a 200% font scale
-when the full text fits, and automatically return to the original scale for
-long callsigns. The frequency is shown in blue below the callsign frame at half
-the callsign's font size. The existing EDID-based display mode selection is
-retained.
+The output is fixed at 1280x720, 60 Hz (16:9); the display must support this
+mode. EDID-based mode selection is not used.
+The supplied logo is shown at 150x150 pixels at the top-right while a callsign
+is set; in the cleared state it is centered at 600x600 pixels, preserving its
+aspect ratio. Callsigns use a 200% font scale when the full text fits, and
+automatically return to 100% for long callsigns. The frequency is shown in blue
+below the callsign frame at half the callsign's font size.
 
 LED0 (FPGA pin 15) indicates UART reception: it lights for 100 ms after each
 valid UART byte and remains lit while bytes arrive less than 100 ms apart. It

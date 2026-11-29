@@ -22,9 +22,9 @@ module video(
     output reg active,
     output reg [23:0] rgb
 );
-    localparam [11:0] LOGO_CORNER_SIZE = 12'd120;
-    localparam [11:0] LOGO_CENTER_SIZE = 12'd480;
-    localparam [11:0] BOX_HEIGHT = 12'd136;
+    localparam [11:0] LOGO_CORNER_SIZE = 12'd150;
+    localparam [11:0] LOGO_CENTER_SIZE = 12'd600;
+    localparam [11:0] BOX_HEIGHT = 12'd160;
     localparam [11:0] FRAME_BORDER = 12'd3;
     localparam [11:0] CORNER_RADIUS = 12'd12;
 
@@ -41,26 +41,35 @@ module video(
     wire in_logo = (x >= logo_left && x < logo_left + logo_size &&
                     y >= logo_top && y < logo_top + logo_size &&
                     x < h_active && y < v_active);
+    wire [11:0] logo_relative_x = x - logo_left;
+    wire [11:0] logo_relative_y = y - logo_top;
+    wire [14:0] logo_scaled_x = callsign_length == 0
+                                ? {3'b0, logo_relative_x} << 1
+                                : {3'b0, logo_relative_x} << 3;
+    wire [14:0] logo_scaled_y = callsign_length == 0
+                                ? {3'b0, logo_relative_y} << 1
+                                : {3'b0, logo_relative_y} << 3;
     wire [7:0] logo_x = callsign_length == 0
-                            ? (x - logo_left) >> 1 : (x - logo_left) << 1;
+                            ? logo_scaled_x / 15'd5
+                            : (logo_scaled_x + 15'd4) / 15'd5;
     wire [7:0] logo_y = callsign_length == 0
-                            ? (y - logo_top) >> 1 : (y - logo_top) << 1;
+                            ? logo_scaled_y / 15'd5
+                            : (logo_scaled_y + 15'd4) / 15'd5;
     wire [15:0] logo_address = logo_y * 240 + logo_x;
     (* ram_style = "block" *) reg [5:0] pixels [0:57599];
     reg [23:0] palette [0:63];
     reg [5:0] pixel;
-    reg logo_active = 0;
 
-    wire [3:0] font_scale = (callsign_length != 0 &&
-                             callsign_length * 12'd72 + 12'd32 <= h_active)
-                                ? 4'd12 : 4'd6;
-    wire [11:0] box_width_2x = callsign_length * 12'd72 + 12'd32;
-    wire [11:0] box_width_1x = callsign_length * 12'd36 + 12'd32;
-    wire [11:0] text_width_2x = callsign_length * 12'd72;
-    wire [11:0] text_width_1x = callsign_length * 12'd36;
-    wire [11:0] glyph_height = font_scale == 4'd12 ? 12'd84 : 12'd42;
-    wire [11:0] box_width = font_scale == 4'd12 ? box_width_2x : box_width_1x;
-    wire [11:0] text_width = font_scale == 4'd12 ? text_width_2x : text_width_1x;
+    wire [4:0] font_scale = (callsign_length != 0 &&
+                             callsign_length * 12'd96 + 12'd32 <= h_active)
+                                ? 5'd16 : 5'd8;
+    wire [11:0] box_width_2x = callsign_length * 12'd96 + 12'd32;
+    wire [11:0] box_width_1x = callsign_length * 12'd48 + 12'd32;
+    wire [11:0] text_width_2x = callsign_length * 12'd96;
+    wire [11:0] text_width_1x = callsign_length * 12'd48;
+    wire [11:0] glyph_height = font_scale == 5'd16 ? 12'd112 : 12'd56;
+    wire [11:0] box_width = font_scale == 5'd16 ? box_width_2x : box_width_1x;
+    wire [11:0] text_width = font_scale == 5'd16 ? text_width_2x : text_width_1x;
     wire [11:0] box_left = (h_active - box_width) >> 1;
     wire [11:0] box_top = (v_active - BOX_HEIGHT) >> 1;
     wire [11:0] box_x = x - box_left;
@@ -89,71 +98,271 @@ module video(
     wire [11:0] text_y = box_top + ((BOX_HEIGHT - glyph_height) >> 1);
     wire [11:0] text_relative_x = x - text_x;
     wire [11:0] text_relative_y = y - text_y;
-    wire [4:0] character_index_2x = text_relative_x / 12'd72;
-    wire [4:0] character_index_1x = text_relative_x / 12'd36;
-    wire [2:0] character_column_2x = (text_relative_x % 12'd72) / 12'd12;
-    wire [2:0] character_column_1x = (text_relative_x % 12'd36) / 12'd6;
-    wire [2:0] character_row_2x = text_relative_y / 12'd12;
-    wire [2:0] character_row_1x = text_relative_y / 12'd6;
-    wire [4:0] character_index = font_scale == 4'd12
+    wire [7:0] character_units_2x = text_relative_x[11:4];
+    wire [8:0] character_units_1x = text_relative_x[11:3];
+    wire [4:0] character_index_2x = character_units_2x / 8'd6;
+    wire [4:0] character_index_1x = character_units_1x / 9'd6;
+    wire [2:0] character_column_2x = character_units_2x % 8'd6;
+    wire [2:0] character_column_1x = character_units_1x % 9'd6;
+    wire [2:0] character_row_2x = text_relative_y[6:4];
+    wire [2:0] character_row_1x = text_relative_y[5:3];
+    wire [4:0] character_index = font_scale == 5'd16
                                    ? character_index_2x : character_index_1x;
-    wire [2:0] character_column = font_scale == 4'd12
+    wire [2:0] character_column = font_scale == 5'd16
                                     ? character_column_2x : character_column_1x;
-    wire [2:0] character_row = font_scale == 4'd12
+    wire [2:0] character_row = font_scale == 5'd16
                                 ? character_row_2x : character_row_1x;
     wire [7:0] character = character_index < 16
                               ? callsign[127 - (character_index * 8) -: 8]
                               : 8'h20;
-    wire [34:0] character_bitmap = glyph(character);
-    wire in_text = x >= text_x &&
-                   x < text_x + text_width &&
-                   y >= text_y && y < text_y + glyph_height &&
-                   character_index < callsign_length &&
-                   character_column < 5 && character_row < 7 &&
-                   character_bitmap[34 - character_row * 5 - character_column];
+    wire in_text_area = x >= text_x &&
+                        x < text_x + text_width &&
+                        y >= text_y && y < text_y + glyph_height;
+    wire in_text_bounds = in_text_area &&
+                          character_index < callsign_length &&
+                          character_column < 5 && character_row < 7;
+    wire in_text = in_text_bounds &&
+                   glyph_pixel(character, character_row, character_column);
 
-    wire [3:0] frequency_pixel_size = font_scale == 4'd12 ? 4'd6 : 4'd3;
-    wire [11:0] frequency_text_height = font_scale == 4'd12 ? 12'd42 : 12'd21;
-    wire [11:0] frequency_advance_2x = frequency_length * 12'd36;
-    wire [11:0] frequency_advance_1x = frequency_length * 12'd18;
-    wire [11:0] frequency_width = font_scale == 4'd12
+    wire [3:0] frequency_pixel_size = font_scale == 5'd16 ? 4'd8 : 4'd4;
+    wire [11:0] frequency_text_height = font_scale == 5'd16 ? 12'd56 : 12'd28;
+    wire [11:0] frequency_advance_2x = frequency_length * 12'd48;
+    wire [11:0] frequency_advance_1x = frequency_length * 12'd24;
+    wire [11:0] frequency_width = font_scale == 5'd16
                                     ? frequency_advance_2x : frequency_advance_1x;
     wire [11:0] frequency_left = (h_active - frequency_width) >> 1;
     wire [11:0] frequency_top = box_top + BOX_HEIGHT + 12'd12;
     wire [11:0] frequency_x = x - frequency_left;
     wire [11:0] frequency_y = y - frequency_top;
-    wire [4:0] frequency_index_2x = frequency_x / 12'd36;
-    wire [4:0] frequency_index_1x = frequency_x / 12'd18;
-    wire [2:0] frequency_column_2x = (frequency_x % 12'd36) / 12'd6;
-    wire [2:0] frequency_column_1x = (frequency_x % 12'd18) / 12'd3;
-    wire [2:0] frequency_row_2x = frequency_y / 12'd6;
-    wire [2:0] frequency_row_1x = frequency_y / 12'd3;
-    wire [4:0] frequency_index = font_scale == 4'd12
+    wire [8:0] frequency_units_2x = frequency_x[11:3];
+    wire [9:0] frequency_units_1x = frequency_x[11:2];
+    wire [4:0] frequency_index_2x = frequency_units_2x / 9'd6;
+    wire [4:0] frequency_index_1x = frequency_units_1x / 10'd6;
+    wire [2:0] frequency_column_2x = frequency_units_2x % 9'd6;
+    wire [2:0] frequency_column_1x = frequency_units_1x % 10'd6;
+    wire [2:0] frequency_row_2x = frequency_y[5:3];
+    wire [2:0] frequency_row_1x = frequency_y[4:2];
+    wire [4:0] frequency_index = font_scale == 5'd16
                                    ? frequency_index_2x : frequency_index_1x;
-    wire [2:0] frequency_column = font_scale == 4'd12
+    wire [2:0] frequency_column = font_scale == 5'd16
                                     ? frequency_column_2x : frequency_column_1x;
-    wire [2:0] frequency_row = font_scale == 4'd12
+    wire [2:0] frequency_row = font_scale == 5'd16
                                 ? frequency_row_2x : frequency_row_1x;
     wire [7:0] frequency_character = frequency_index < 16
                                       ? frequency[127 - (frequency_index * 8) -: 8]
                                       : 8'h20;
-    wire [34:0] frequency_bitmap = frequency_glyph(frequency_character);
-    wire in_frequency = frequency_length != 0 &&
-                        x >= frequency_left && x < frequency_left + frequency_width &&
-                        y >= frequency_top &&
-                        y < frequency_top + frequency_text_height &&
-                        x < h_active && y < v_active &&
-                        frequency_index < frequency_length &&
-                        frequency_column < 5 && frequency_row < 7 &&
-                        frequency_bitmap[34 - frequency_row * 5 - frequency_column];
+    wire in_frequency_area = frequency_length != 0 &&
+                             x >= frequency_left &&
+                             x < frequency_left + frequency_width &&
+                             y >= frequency_top &&
+                             y < frequency_top + frequency_text_height &&
+                             x < h_active && y < v_active;
+    wire in_frequency_bounds = in_frequency_area &&
+                               frequency_index < frequency_length &&
+                               frequency_column < 5 && frequency_row < 7;
+    wire in_frequency = in_frequency_bounds &&
+                        frequency_pixel(frequency_character, frequency_row,
+                                        frequency_column);
 
     reg border_stage = 0;
     reg fill_stage = 0;
+    reg border_stage2 = 0;
+    reg fill_stage2 = 0;
     reg text_stage = 0;
     reg frequency_stage = 0;
+    reg [7:0] character_stage = 0;
+    reg [2:0] character_row_stage = 0;
+    reg [2:0] character_column_stage = 0;
+    reg text_valid_stage = 0;
+    reg [11:0] text_relative_x_stage0 = 0;
+    reg [11:0] text_relative_y_stage0 = 0;
+    reg text_bounds_stage0 = 0;
+    reg [127:0] callsign_stage0 = 0;
+    reg [4:0] callsign_length_stage0 = 0;
+    reg font_scale_16_stage0 = 0;
+    reg [127:0] callsign_stage1 = 0;
+    reg [127:0] callsign_stage2 = 0;
+    reg [6:0] character_units_stage1 = 0;
+    reg [2:0] character_row_units_stage1 = 0;
+    reg text_bounds_stage1 = 0;
+    reg [4:0] callsign_length_stage1 = 0;
+    reg [4:0] character_index_stage1 = 0;
+    reg [2:0] character_row_stage1 = 0;
+    reg [2:0] character_column_stage1 = 0;
+    reg text_valid_stage1 = 0;
+    reg [7:0] frequency_character_stage = 0;
+    reg [2:0] frequency_row_stage = 0;
+    reg [2:0] frequency_column_stage = 0;
+    reg frequency_valid_stage = 0;
+    reg [11:0] frequency_x_stage0 = 0;
+    reg [11:0] frequency_y_stage0 = 0;
+    reg frequency_bounds_stage0 = 0;
+    reg [127:0] frequency_stage0 = 0;
+    reg [4:0] frequency_length_stage0 = 0;
+    reg frequency_font_scale_16_stage0 = 0;
+    reg [127:0] frequency_data_stage1 = 0;
+    reg [127:0] frequency_data_stage2 = 0;
+    reg [6:0] frequency_units_stage1 = 0;
+    reg [2:0] frequency_row_units_stage1 = 0;
+    reg frequency_bounds_stage1 = 0;
+    reg [4:0] frequency_length_stage1 = 0;
+    reg [4:0] frequency_index_stage1 = 0;
+    reg [2:0] frequency_row_stage1 = 0;
+    reg [2:0] frequency_column_stage1 = 0;
+    reg frequency_valid_stage1 = 0;
+    wire [4:0] character_index_from_units = character_units_stage1 / 7'd6;
+    wire [2:0] character_column_from_units = character_units_stage1 % 7'd6;
+    wire text_valid_from_units = text_bounds_stage1 &&
+                                 character_index_from_units < callsign_length_stage1 &&
+                                 character_column_from_units < 5 &&
+                                 character_row_units_stage1 < 7;
+    wire [4:0] frequency_index_from_units = frequency_units_stage1 / 7'd6;
+    wire [2:0] frequency_column_from_units = frequency_units_stage1 % 7'd6;
+    wire frequency_valid_from_units = frequency_bounds_stage1 &&
+                                      frequency_index_from_units < frequency_length_stage1 &&
+                                      frequency_column_from_units < 5 &&
+                                      frequency_row_units_stage1 < 7;
+    reg [15:0] logo_address_stage = 0;
+    reg [10:0] logo_scaled_x_stage = 0;
+    reg [10:0] logo_scaled_y_stage = 0;
+    reg logo_active_stage = 0;
+    reg [6:0] logo_div_sum_x_stage = 0;
+    reg [6:0] logo_div_sum_y_stage = 0;
+    reg [8:0] logo_mul3_x_stage = 0;
+    reg [8:0] logo_mul3_y_stage = 0;
+    reg [6:0] logo_quot_x_stage = 0;
+    reg [6:0] logo_quot_y_stage = 0;
+    reg [8:0] logo_mul3_x_stage2 = 0;
+    reg [8:0] logo_mul3_y_stage2 = 0;
+    reg [7:0] logo_x_stage = 0;
+    reg [7:0] logo_y_stage = 0;
+    reg logo_active_stage2 = 0;
+    reg logo_active_stage3 = 0;
+    reg logo_active_stage4 = 0;
+    reg logo_active_stage5 = 0;
+    reg logo_active_stage6 = 0;
     reg hsync_stage = 1;
     reg vsync_stage = 1;
     reg active_stage = 0;
+    reg hsync_stage2 = 1;
+    reg vsync_stage2 = 1;
+    reg active_stage2 = 0;
+    reg hsync_stage3 = 1;
+    reg vsync_stage3 = 1;
+    reg active_stage3 = 0;
+    reg hsync_stage4 = 1;
+    reg vsync_stage4 = 1;
+    reg active_stage4 = 0;
+    reg hsync_stage5 = 1;
+    reg vsync_stage5 = 1;
+    reg active_stage5 = 0;
+    reg hsync_stage6 = 1;
+    reg vsync_stage6 = 1;
+    reg active_stage6 = 0;
+    reg hsync_stage7 = 1;
+    reg vsync_stage7 = 1;
+    reg active_stage7 = 0;
+    reg hsync_stage8 = 1;
+    reg vsync_stage8 = 1;
+    reg active_stage8 = 0;
+    reg hsync_stage9 = 1;
+    reg vsync_stage9 = 1;
+    reg active_stage9 = 0;
+    reg hsync_stage10 = 1;
+    reg vsync_stage10 = 1;
+    reg active_stage10 = 0;
+    reg border_stage3 = 0;
+    reg fill_stage3 = 0;
+    reg border_stage4 = 0;
+    reg fill_stage4 = 0;
+    reg text_stage2 = 0;
+    reg frequency_stage2 = 0;
+    reg text_stage3 = 0;
+    reg frequency_stage3 = 0;
+    reg border_stage5 = 0;
+    reg fill_stage5 = 0;
+    reg border_stage6 = 0;
+    reg fill_stage6 = 0;
+    reg border_stage7 = 0;
+    reg fill_stage7 = 0;
+    reg border_stage8 = 0;
+    reg fill_stage8 = 0;
+    reg border_stage9 = 0;
+    reg fill_stage9 = 0;
+    reg border_stage10 = 0;
+    reg fill_stage10 = 0;
+    reg [5:0] pixel_delay = 0;
+    reg [5:0] pixel_delay2 = 0;
+    reg [5:0] pixel_delay3 = 0;
+    reg [5:0] pixel_delay4 = 0;
+    reg logo_active_stage7 = 0;
+    reg logo_active_stage8 = 0;
+    reg logo_active_stage9 = 0;
+    reg logo_active_stage10 = 0;
+    reg text_stage4 = 0;
+    reg frequency_stage4 = 0;
+    reg text_stage5 = 0;
+    reg frequency_stage5 = 0;
+    reg text_stage6 = 0;
+    reg frequency_stage6 = 0;
+
+    function glyph_pixel;
+        input [7:0] character_code;
+        input [2:0] row;
+        input [2:0] column;
+        reg [34:0] bitmap;
+        reg [4:0] row_bits;
+        begin
+            bitmap = glyph(character_code);
+            case (row)
+                3'd0: row_bits = bitmap[34:30];
+                3'd1: row_bits = bitmap[29:25];
+                3'd2: row_bits = bitmap[24:20];
+                3'd3: row_bits = bitmap[19:15];
+                3'd4: row_bits = bitmap[14:10];
+                3'd5: row_bits = bitmap[9:5];
+                3'd6: row_bits = bitmap[4:0];
+                default: row_bits = 5'b0;
+            endcase
+            case (column)
+                3'd0: glyph_pixel = row_bits[4];
+                3'd1: glyph_pixel = row_bits[3];
+                3'd2: glyph_pixel = row_bits[2];
+                3'd3: glyph_pixel = row_bits[1];
+                3'd4: glyph_pixel = row_bits[0];
+                default: glyph_pixel = 1'b0;
+            endcase
+        end
+    endfunction
+
+    function frequency_pixel;
+        input [7:0] character_code;
+        input [2:0] row;
+        input [2:0] column;
+        reg [34:0] bitmap;
+        reg [4:0] row_bits;
+        begin
+            bitmap = frequency_glyph(character_code);
+            case (row)
+                3'd0: row_bits = bitmap[34:30];
+                3'd1: row_bits = bitmap[29:25];
+                3'd2: row_bits = bitmap[24:20];
+                3'd3: row_bits = bitmap[19:15];
+                3'd4: row_bits = bitmap[14:10];
+                3'd5: row_bits = bitmap[9:5];
+                3'd6: row_bits = bitmap[4:0];
+                default: row_bits = 5'b0;
+            endcase
+            case (column)
+                3'd0: frequency_pixel = row_bits[4];
+                3'd1: frequency_pixel = row_bits[3];
+                3'd2: frequency_pixel = row_bits[2];
+                3'd3: frequency_pixel = row_bits[1];
+                3'd4: frequency_pixel = row_bits[0];
+                default: frequency_pixel = 1'b0;
+            endcase
+        end
+    endfunction
 
     function [3:0] corner_start;
         input [3:0] row;
@@ -256,14 +465,135 @@ module video(
             vsync <= 1;
             active <= 0;
             rgb <= 0;
-            logo_active <= 0;
             border_stage <= 0;
             fill_stage <= 0;
+            border_stage2 <= 0;
+            fill_stage2 <= 0;
             text_stage <= 0;
             frequency_stage <= 0;
+            character_stage <= 0;
+            character_row_stage <= 0;
+            character_column_stage <= 0;
+            text_valid_stage <= 0;
+            text_relative_x_stage0 <= 0;
+            text_relative_y_stage0 <= 0;
+            text_bounds_stage0 <= 0;
+            callsign_stage0 <= 0;
+            callsign_length_stage0 <= 0;
+            font_scale_16_stage0 <= 0;
+            callsign_stage1 <= 0;
+            callsign_stage2 <= 0;
+            character_units_stage1 <= 0;
+            character_row_units_stage1 <= 0;
+            text_bounds_stage1 <= 0;
+            callsign_length_stage1 <= 0;
+            character_index_stage1 <= 0;
+            character_row_stage1 <= 0;
+            character_column_stage1 <= 0;
+            text_valid_stage1 <= 0;
+            frequency_character_stage <= 0;
+            frequency_row_stage <= 0;
+            frequency_column_stage <= 0;
+            frequency_valid_stage <= 0;
+            frequency_x_stage0 <= 0;
+            frequency_y_stage0 <= 0;
+            frequency_bounds_stage0 <= 0;
+            frequency_stage0 <= 0;
+            frequency_length_stage0 <= 0;
+            frequency_font_scale_16_stage0 <= 0;
+            frequency_data_stage1 <= 0;
+            frequency_data_stage2 <= 0;
+            frequency_units_stage1 <= 0;
+            frequency_row_units_stage1 <= 0;
+            frequency_bounds_stage1 <= 0;
+            frequency_length_stage1 <= 0;
+            frequency_index_stage1 <= 0;
+            frequency_row_stage1 <= 0;
+            frequency_column_stage1 <= 0;
+            frequency_valid_stage1 <= 0;
+            logo_address_stage <= 0;
+            logo_scaled_x_stage <= 0;
+            logo_scaled_y_stage <= 0;
+            logo_active_stage <= 0;
+            logo_div_sum_x_stage <= 0;
+            logo_div_sum_y_stage <= 0;
+            logo_mul3_x_stage <= 0;
+            logo_mul3_y_stage <= 0;
+            logo_quot_x_stage <= 0;
+            logo_quot_y_stage <= 0;
+            logo_mul3_x_stage2 <= 0;
+            logo_mul3_y_stage2 <= 0;
+            logo_x_stage <= 0;
+            logo_y_stage <= 0;
+            logo_active_stage2 <= 0;
+            logo_active_stage3 <= 0;
+            logo_active_stage4 <= 0;
+            logo_active_stage5 <= 0;
+            logo_active_stage6 <= 0;
             hsync_stage <= 1;
             vsync_stage <= 1;
             active_stage <= 0;
+            hsync_stage2 <= 1;
+            vsync_stage2 <= 1;
+            active_stage2 <= 0;
+            hsync_stage3 <= 1;
+            vsync_stage3 <= 1;
+            active_stage3 <= 0;
+            hsync_stage4 <= 1;
+            vsync_stage4 <= 1;
+            active_stage4 <= 0;
+            hsync_stage5 <= 1;
+            vsync_stage5 <= 1;
+            active_stage5 <= 0;
+            hsync_stage6 <= 1;
+            vsync_stage6 <= 1;
+            active_stage6 <= 0;
+            hsync_stage7 <= 1;
+            vsync_stage7 <= 1;
+            active_stage7 <= 0;
+            hsync_stage8 <= 1;
+            vsync_stage8 <= 1;
+            active_stage8 <= 0;
+            hsync_stage9 <= 1;
+            vsync_stage9 <= 1;
+            active_stage9 <= 0;
+            hsync_stage10 <= 1;
+            vsync_stage10 <= 1;
+            active_stage10 <= 0;
+            border_stage3 <= 0;
+            fill_stage3 <= 0;
+            border_stage4 <= 0;
+            fill_stage4 <= 0;
+            text_stage2 <= 0;
+            frequency_stage2 <= 0;
+            text_stage3 <= 0;
+            frequency_stage3 <= 0;
+            border_stage5 <= 0;
+            fill_stage5 <= 0;
+            border_stage6 <= 0;
+            fill_stage6 <= 0;
+            border_stage7 <= 0;
+            fill_stage7 <= 0;
+            border_stage8 <= 0;
+            fill_stage8 <= 0;
+            border_stage9 <= 0;
+            fill_stage9 <= 0;
+            border_stage10 <= 0;
+            fill_stage10 <= 0;
+            pixel_delay <= 0;
+            pixel_delay2 <= 0;
+            pixel_delay3 <= 0;
+            pixel_delay4 <= 0;
+            logo_active_stage7 <= 0;
+            logo_active_stage8 <= 0;
+            logo_active_stage9 <= 0;
+            logo_active_stage10 <= 0;
+            text_stage4 <= 0;
+            frequency_stage4 <= 0;
+            text_stage5 <= 0;
+            frequency_stage5 <= 0;
+            text_stage6 <= 0;
+            frequency_stage6 <= 0;
         end else begin
             if (x == h_total - 1'b1) begin
                 x <= 0;
@@ -274,21 +604,170 @@ module video(
             hsync_stage <= (x >= h_sync_start && x < h_sync_end) == h_sync_positive;
             vsync_stage <= (y >= v_sync_start && y < v_sync_end) == v_sync_positive;
             active_stage <= x < h_active && y < v_active;
-            hsync <= hsync_stage;
-            vsync <= vsync_stage;
-            active <= active_stage;
-            rgb <= text_stage ? 24'hffffff :
-                   frequency_stage ? 24'h4080ff :
-                   border_stage ? 24'h909090 :
-                   fill_stage ? 24'h202020 :
-                   logo_active ? palette[pixel] : 24'h000000;
-            logo_active <= in_logo;
+            hsync_stage2 <= hsync_stage;
+            vsync_stage2 <= vsync_stage;
+            active_stage2 <= active_stage;
+            hsync_stage3 <= hsync_stage2;
+            vsync_stage3 <= vsync_stage2;
+            active_stage3 <= active_stage2;
+            hsync_stage4 <= hsync_stage3;
+            vsync_stage4 <= vsync_stage3;
+            active_stage4 <= active_stage3;
+            hsync_stage5 <= hsync_stage4;
+            vsync_stage5 <= vsync_stage4;
+            active_stage5 <= active_stage4;
+            hsync_stage6 <= hsync_stage5;
+            vsync_stage6 <= vsync_stage5;
+            active_stage6 <= active_stage5;
+            hsync_stage7 <= hsync_stage6;
+            vsync_stage7 <= vsync_stage6;
+            active_stage7 <= active_stage6;
+            hsync_stage8 <= hsync_stage7;
+            vsync_stage8 <= vsync_stage7;
+            active_stage8 <= active_stage7;
+            hsync_stage9 <= hsync_stage8;
+            vsync_stage9 <= vsync_stage8;
+            active_stage9 <= active_stage8;
+            hsync_stage10 <= hsync_stage9;
+            vsync_stage10 <= vsync_stage9;
+            active_stage10 <= active_stage9;
+            hsync <= hsync_stage10;
+            vsync <= vsync_stage10;
+            active <= active_stage10;
+            rgb <= text_stage6 ? 24'hffffff :
+                   frequency_stage6 ? 24'h4080ff :
+                   border_stage10 ? 24'h909090 :
+                   fill_stage10 ? 24'h202020 :
+                   logo_active_stage10 ? palette[pixel_delay4] : 24'h000000;
+            border_stage2 <= border_stage;
+            fill_stage2 <= fill_stage;
+            border_stage3 <= border_stage2;
+            fill_stage3 <= fill_stage2;
+            border_stage4 <= border_stage3;
+            fill_stage4 <= fill_stage3;
+            border_stage5 <= border_stage4;
+            fill_stage5 <= fill_stage4;
+            border_stage6 <= border_stage5;
+            fill_stage6 <= fill_stage5;
+            border_stage7 <= border_stage6;
+            fill_stage7 <= fill_stage6;
+            border_stage8 <= border_stage7;
+            fill_stage8 <= fill_stage7;
+            border_stage9 <= border_stage8;
+            fill_stage9 <= fill_stage8;
+            border_stage10 <= border_stage9;
+            fill_stage10 <= fill_stage9;
+            text_stage <= text_valid_stage &&
+                          glyph_pixel(character_stage, character_row_stage,
+                                      character_column_stage);
+            frequency_stage <= frequency_valid_stage &&
+                               frequency_pixel(frequency_character_stage,
+                                               frequency_row_stage,
+                                               frequency_column_stage);
+            text_stage2 <= text_stage;
+            frequency_stage2 <= frequency_stage;
+            text_stage3 <= text_stage2;
+            frequency_stage3 <= frequency_stage2;
+            text_stage4 <= text_stage3;
+            frequency_stage4 <= frequency_stage3;
+            text_stage5 <= text_stage4;
+            frequency_stage5 <= frequency_stage4;
+            text_stage6 <= text_stage5;
+            frequency_stage6 <= frequency_stage5;
+            logo_div_sum_x_stage <= {4'b0, logo_scaled_x_stage[10:4]} +
+                                    {3'b0, logo_scaled_x_stage[3:0]};
+            logo_div_sum_y_stage <= {4'b0, logo_scaled_y_stage[10:4]} +
+                                    {3'b0, logo_scaled_y_stage[3:0]};
+            logo_mul3_x_stage <= ({2'b0, logo_scaled_x_stage[10:4]} << 1) +
+                                  {2'b0, logo_scaled_x_stage[10:4]};
+            logo_mul3_y_stage <= ({2'b0, logo_scaled_y_stage[10:4]} << 1) +
+                                  {2'b0, logo_scaled_y_stage[10:4]};
+            logo_active_stage2 <= logo_active_stage;
+            logo_quot_x_stage <= logo_div_sum_x_stage / 7'd5;
+            logo_quot_y_stage <= logo_div_sum_y_stage / 7'd5;
+            logo_mul3_x_stage2 <= logo_mul3_x_stage;
+            logo_mul3_y_stage2 <= logo_mul3_y_stage;
+            logo_active_stage3 <= logo_active_stage2;
+            logo_x_stage <= logo_quot_x_stage + logo_mul3_x_stage2;
+            logo_y_stage <= logo_quot_y_stage + logo_mul3_y_stage2;
+            logo_active_stage4 <= logo_active_stage3;
+            logo_address_stage <= logo_y_stage * 240 + logo_x_stage;
+            logo_active_stage5 <= logo_active_stage4;
+            // Address and enable both describe stage 5; the RAM result is stage 6.
+            if (logo_active_stage5)
+                pixel <= pixels[logo_address_stage];
+            pixel_delay <= pixel;
+            pixel_delay2 <= pixel_delay;
+            pixel_delay3 <= pixel_delay2;
+            pixel_delay4 <= pixel_delay3;
+            logo_active_stage7 <= logo_active_stage6;
+            logo_active_stage8 <= logo_active_stage7;
+            logo_active_stage9 <= logo_active_stage8;
+            logo_active_stage10 <= logo_active_stage9;
+            logo_active_stage6 <= logo_active_stage5;
+            logo_active_stage <= in_logo;
+            logo_scaled_x_stage <= in_logo
+                                       ? logo_scaled_x[10:0] +
+                                         (callsign_length == 0 ? 11'd0 : 11'd4)
+                                       : 11'd0;
+            logo_scaled_y_stage <= in_logo
+                                       ? logo_scaled_y[10:0] +
+                                         (callsign_length == 0 ? 11'd0 : 11'd4)
+                                       : 11'd0;
             border_stage <= box_border;
             fill_stage <= in_rounded_box && !box_border;
-            text_stage <= in_text;
-            frequency_stage <= in_frequency;
-            if (in_logo)
-                pixel <= pixels[logo_address];
+            text_relative_x_stage0 <= in_text_area ? text_relative_x : 12'd0;
+            text_relative_y_stage0 <= in_text_area ? text_relative_y : 12'd0;
+            text_bounds_stage0 <= in_text_area;
+            callsign_stage0 <= callsign;
+            callsign_length_stage0 <= callsign_length;
+            font_scale_16_stage0 <= font_scale == 5'd16;
+            callsign_stage1 <= callsign_stage0;
+            character_units_stage1 <= font_scale_16_stage0
+                                          ? text_relative_x_stage0[10:4]
+                                          : text_relative_x_stage0[9:3];
+            character_row_units_stage1 <= font_scale_16_stage0
+                                              ? text_relative_y_stage0[6:4]
+                                              : text_relative_y_stage0[5:3];
+            text_bounds_stage1 <= text_bounds_stage0;
+            callsign_length_stage1 <= callsign_length_stage0;
+            callsign_stage2 <= callsign_stage1;
+            character_index_stage1 <= character_index_from_units;
+            character_row_stage1 <= character_row_units_stage1;
+            character_column_stage1 <= character_column_from_units;
+            text_valid_stage1 <= text_valid_from_units;
+            character_stage <= character_index_stage1 < 16
+                ? callsign_stage2[127 - (character_index_stage1 * 8) -: 8]
+                : 8'h20;
+            character_row_stage <= character_row_stage1;
+            character_column_stage <= character_column_stage1;
+            text_valid_stage <= text_valid_stage1;
+            frequency_x_stage0 <= in_frequency_area ? frequency_x : 12'd0;
+            frequency_y_stage0 <= in_frequency_area ? frequency_y : 12'd0;
+            frequency_bounds_stage0 <= in_frequency_area;
+            frequency_stage0 <= frequency;
+            frequency_length_stage0 <= frequency_length;
+            frequency_font_scale_16_stage0 <= font_scale == 5'd16;
+            frequency_data_stage1 <= frequency_stage0;
+            frequency_units_stage1 <= frequency_font_scale_16_stage0
+                                          ? frequency_x_stage0[9:3]
+                                          : frequency_x_stage0[8:2];
+            frequency_row_units_stage1 <= frequency_font_scale_16_stage0
+                                             ? frequency_y_stage0[5:3]
+                                             : frequency_y_stage0[4:2];
+            frequency_bounds_stage1 <= frequency_bounds_stage0;
+            frequency_length_stage1 <= frequency_length_stage0;
+            frequency_data_stage2 <= frequency_data_stage1;
+            frequency_index_stage1 <= frequency_index_from_units;
+            frequency_row_stage1 <= frequency_row_units_stage1;
+            frequency_column_stage1 <= frequency_column_from_units;
+            frequency_valid_stage1 <= frequency_valid_from_units;
+            frequency_character_stage <= frequency_index_stage1 < 16
+                ? frequency_data_stage2[127 - (frequency_index_stage1 * 8) -: 8]
+                : 8'h20;
+            frequency_row_stage <= frequency_row_stage1;
+            frequency_column_stage <= frequency_column_stage1;
+            frequency_valid_stage <= frequency_valid_stage1;
         end
     end
 endmodule
