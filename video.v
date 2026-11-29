@@ -216,7 +216,7 @@ module video(
     wire [11:0] frequency_width = font_scale == 5'd16
                                     ? frequency_advance_2x : frequency_advance_1x;
     wire [11:0] frequency_left = (h_active - frequency_width) >> 1;
-    wire [11:0] frequency_top = box_top + BOX_HEIGHT + 12'd12;
+    wire [11:0] frequency_top = box_top + BOX_HEIGHT + (frequency_text_height >> 1);
     wire [11:0] frequency_x = x - frequency_left;
     wire [11:0] frequency_y = y - frequency_top;
     wire [8:0] frequency_units_2x = frequency_x[11:3];

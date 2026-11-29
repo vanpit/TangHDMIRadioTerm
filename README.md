@@ -10,7 +10,7 @@ aspect ratio. The center and corner logos are stored separately at their
 displayed 600x600 and 150x150 sizes. Callsigns use a 200% font scale when the
 full text fits, and automatically return to 100% for long callsigns. The
 frequency is shown in blue below the callsign frame at half the callsign's font
-size.
+size, with a gap of half the frequency font's height below the frame.
 
 LED0 (FPGA pin 15) indicates UART reception: it lights for 100 ms after each
 valid UART byte and remains lit while bytes arrive less than 100 ms apart. It

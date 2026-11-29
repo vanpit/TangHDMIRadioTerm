@@ -154,9 +154,14 @@ module video_sim;
         frequency = 128'h3134342E333030204D687A0000000000;
         @(negedge clk);
         dut.x = 12'd392;
-        dut.y = 12'd452;
+        dut.y = 12'd467;
         #1;
-        if (!dut.in_frequency || dut.frequency_pixel_size != 8)
+        if (dut.in_frequency_area)
+            $fatal(1, "Frequency entered the 28-pixel gap below the frame");
+        dut.y = 12'd468;
+        #1;
+        if (!dut.in_frequency || dut.frequency_pixel_size != 8 ||
+            dut.frequency_top != 468 || dut.frequency_text_height != 56)
             $fatal(1, "Frequency was not positioned at half the callsign scale");
         @(posedge clk);
         #1;
@@ -194,6 +199,17 @@ module video_sim;
         if (dut.font_scale != 8 || dut.box_width > 1280 ||
             dut.frequency_pixel_size != 4)
             $fatal(1, "A long callsign was not scaled to fit the display");
+
+        dut.x = 12'd516;
+        dut.y = 12'd453;
+        #1;
+        if (dut.in_frequency_area)
+            $fatal(1, "Frequency entered the 14-pixel gap below the frame");
+        dut.y = 12'd454;
+        #1;
+        if (!dut.in_frequency || dut.frequency_top != 454 ||
+            dut.frequency_text_height != 28)
+            $fatal(1, "Small frequency was not positioned half a font height below the frame");
 
         dut.x = 12'd1114;
         dut.y = 12'd16;
