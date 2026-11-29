@@ -41,7 +41,7 @@ Strings are right-padded with spaces in their internal display buffers.
   fit-to-screen size).
 - **`0x03` — clear entries:** length must be `0`; no payload is sent. A valid
   command clears both callsign and frequency. While the entries are empty,
-  the 240x240 source logo is displayed at 600x600 pixels, centered on the
+  the 600x600 logo is displayed at its native size, centered on the
   screen instead of in the top-right corner. This is four times the corner
   rendering size and preserves the logo's aspect ratio. The application starts
   in this empty state.

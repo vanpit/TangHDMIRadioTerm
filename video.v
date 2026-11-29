@@ -43,22 +43,107 @@ module video(
                     x < h_active && y < v_active);
     wire [11:0] logo_relative_x = x - logo_left;
     wire [11:0] logo_relative_y = y - logo_top;
-    wire [14:0] logo_scaled_x = callsign_length == 0
-                                ? {3'b0, logo_relative_x} << 1
-                                : {3'b0, logo_relative_x} << 3;
-    wire [14:0] logo_scaled_y = callsign_length == 0
-                                ? {3'b0, logo_relative_y} << 1
-                                : {3'b0, logo_relative_y} << 3;
-    wire [7:0] logo_x = callsign_length == 0
-                            ? logo_scaled_x / 15'd5
-                            : (logo_scaled_x + 15'd4) / 15'd5;
-    wire [7:0] logo_y = callsign_length == 0
-                            ? logo_scaled_y / 15'd5
-                            : (logo_scaled_y + 15'd4) / 15'd5;
-    wire [15:0] logo_address = logo_y * 240 + logo_x;
-    (* ram_style = "block" *) reg [5:0] pixels [0:57599];
+    wire logo_corner_mode = callsign_length != 0;
+    `include "logo_size.vh"
+    (* ram_style = "block" *) reg [15:0] logo_rom [0:LOGO_ROM_WORDS-1];
+    (* ram_style = "block" *) reg [5:0] line_pixels [0:2047];
     reg [23:0] palette [0:63];
     reg [5:0] pixel;
+
+    // Decode the following scanline while the current scanline is displayed.
+    // Row pointers occupy words 0..749; runs are {length[9:0], index[5:0]}.
+    localparam [2:0] DEC_IDLE = 0, DEC_POINTER_WAIT = 1,
+                     DEC_POINTER = 2, DEC_RUN_WAIT = 3,
+                     DEC_RUN = 4, DEC_WRITE = 5;
+    reg [2:0] decoder_state = DEC_IDLE;
+    reg [15:0] rom_address = 0;
+    reg [15:0] rom_data;
+    reg [9:0] run_remaining = 0;
+    reg [5:0] run_color = 0;
+    reg [9:0] write_x = 0;
+    reg write_bank = 0;
+    reg display_bank = 0;
+    reg [11:0] decode_y = 0;
+    reg decode_corner = 0;
+    reg [11:0] line_y0 = 0, line_y1 = 0;
+    reg line_corner0 = 0, line_corner1 = 0;
+    reg line_valid0 = 0, line_valid1 = 0;
+    wire [11:0] next_y = y == v_total - 1'b1 ? 12'd0 : y + 1'b1;
+    wire next_logo_row = next_y >= logo_top &&
+                         next_y < logo_top + logo_size &&
+                         next_y < v_active;
+    wire line_valid = display_bank
+        ? line_valid1 && line_y1 == y && line_corner1 == logo_corner_mode
+        : line_valid0 && line_y0 == y && line_corner0 == logo_corner_mode;
+
+    always @(posedge clk) begin
+        rom_data <= logo_rom[rom_address];
+        if (!reset && decoder_state == DEC_WRITE)
+            line_pixels[{write_bank, write_x}] <= run_color;
+    end
+
+    always @(posedge clk) begin
+        if (reset) begin
+            decoder_state <= DEC_IDLE;
+            display_bank <= 0;
+            line_valid0 <= 0;
+            line_valid1 <= 0;
+        end else begin
+            if (x == h_total - 1'b1)
+                display_bank <= ~display_bank;
+            if (x == 0) begin
+                // Invalidate before writing, so an incomplete row is never shown.
+                if (display_bank)
+                    line_valid0 <= 0;
+                else
+                    line_valid1 <= 0;
+                decoder_state <= DEC_IDLE;
+                if (next_logo_row) begin
+                    rom_address <= (logo_corner_mode ? 16'd600 : 16'd0) +
+                                   (next_y - logo_top);
+                    decode_y <= next_y;
+                    decode_corner <= logo_corner_mode;
+                    write_bank <= ~display_bank;
+                    write_x <= 0;
+                    decoder_state <= DEC_POINTER_WAIT;
+                end
+            end else begin
+                case (decoder_state)
+                    DEC_POINTER_WAIT: decoder_state <= DEC_POINTER;
+                    DEC_POINTER: begin
+                        rom_address <= rom_data;
+                        decoder_state <= DEC_RUN_WAIT;
+                    end
+                    DEC_RUN_WAIT: decoder_state <= DEC_RUN;
+                    DEC_RUN: begin
+                        run_remaining <= rom_data[15:6];
+                        run_color <= rom_data[5:0];
+                        rom_address <= rom_address + 1'b1;
+                        decoder_state <= DEC_WRITE;
+                    end
+                    DEC_WRITE: begin
+                        write_x <= write_x + 1'b1;
+                        run_remaining <= run_remaining - 1'b1;
+                        if (write_x == (decode_corner ? 10'd149 : 10'd599)) begin
+                            if (write_bank) begin
+                                line_y1 <= decode_y;
+                                line_corner1 <= decode_corner;
+                                line_valid1 <= 1;
+                            end else begin
+                                line_y0 <= decode_y;
+                                line_corner0 <= decode_corner;
+                                line_valid0 <= 1;
+                            end
+                            decoder_state <= DEC_IDLE;
+                        end else if (run_remaining == 1) begin
+                            decoder_state <= DEC_RUN;
+                        end
+                    end
+                    default: decoder_state <= DEC_IDLE;
+                endcase
+            end
+        end
+    end
 
     wire [4:0] font_scale = (callsign_length != 0 &&
                              callsign_length * 12'd96 + 12'd32 <= h_active)
@@ -186,6 +271,7 @@ module video(
     reg [2:0] character_row_units_stage1 = 0;
     reg text_bounds_stage1 = 0;
     reg [4:0] callsign_length_stage1 = 0;
+    reg [4:0] callsign_length_stage2 = 0;
     reg [4:0] character_index_stage1 = 0;
     reg [2:0] character_row_stage1 = 0;
     reg [2:0] character_column_stage1 = 0;
@@ -206,6 +292,7 @@ module video(
     reg [2:0] frequency_row_units_stage1 = 0;
     reg frequency_bounds_stage1 = 0;
     reg [4:0] frequency_length_stage1 = 0;
+    reg [4:0] frequency_length_stage2 = 0;
     reg [4:0] frequency_index_stage1 = 0;
     reg [2:0] frequency_row_stage1 = 0;
     reg [2:0] frequency_column_stage1 = 0;
@@ -213,29 +300,20 @@ module video(
     wire [4:0] character_index_from_units = character_units_stage1 / 7'd6;
     wire [2:0] character_column_from_units = character_units_stage1 % 7'd6;
     wire text_valid_from_units = text_bounds_stage1 &&
-                                 character_index_from_units < callsign_length_stage1 &&
-                                 character_column_from_units < 5 &&
                                  character_row_units_stage1 < 7;
     wire [4:0] frequency_index_from_units = frequency_units_stage1 / 7'd6;
     wire [2:0] frequency_column_from_units = frequency_units_stage1 % 7'd6;
     wire frequency_valid_from_units = frequency_bounds_stage1 &&
-                                      frequency_index_from_units < frequency_length_stage1 &&
-                                      frequency_column_from_units < 5 &&
                                       frequency_row_units_stage1 < 7;
-    reg [15:0] logo_address_stage = 0;
-    reg [10:0] logo_scaled_x_stage = 0;
-    reg [10:0] logo_scaled_y_stage = 0;
+    reg [10:0] logo_address_stage = 0;
+    reg [9:0] logo_x_stage = 0;
+    reg logo_bank_stage = 0;
     reg logo_active_stage = 0;
-    reg [6:0] logo_div_sum_x_stage = 0;
-    reg [6:0] logo_div_sum_y_stage = 0;
-    reg [8:0] logo_mul3_x_stage = 0;
-    reg [8:0] logo_mul3_y_stage = 0;
-    reg [6:0] logo_quot_x_stage = 0;
-    reg [6:0] logo_quot_y_stage = 0;
-    reg [8:0] logo_mul3_x_stage2 = 0;
-    reg [8:0] logo_mul3_y_stage2 = 0;
-    reg [7:0] logo_x_stage = 0;
-    reg [7:0] logo_y_stage = 0;
+    reg [9:0] logo_x_stage2 = 0;
+    reg logo_bank_stage2 = 0;
+    reg [9:0] logo_x_stage3 = 0;
+    reg logo_bank_stage3 = 0;
+    reg [10:0] logo_address_calc_stage = 0;
     reg logo_active_stage2 = 0;
     reg logo_active_stage3 = 0;
     reg logo_active_stage4 = 0;
@@ -453,7 +531,7 @@ module video(
     endfunction
 
     initial begin
-        $readmemh("logo.mem", pixels);
+        $readmemh("logo.mem", logo_rom);
         $readmemh("palette.mem", palette);
     end
 
@@ -487,6 +565,7 @@ module video(
             character_row_units_stage1 <= 0;
             text_bounds_stage1 <= 0;
             callsign_length_stage1 <= 0;
+            callsign_length_stage2 <= 0;
             character_index_stage1 <= 0;
             character_row_stage1 <= 0;
             character_column_stage1 <= 0;
@@ -507,24 +586,20 @@ module video(
             frequency_row_units_stage1 <= 0;
             frequency_bounds_stage1 <= 0;
             frequency_length_stage1 <= 0;
+            frequency_length_stage2 <= 0;
             frequency_index_stage1 <= 0;
             frequency_row_stage1 <= 0;
             frequency_column_stage1 <= 0;
             frequency_valid_stage1 <= 0;
             logo_address_stage <= 0;
-            logo_scaled_x_stage <= 0;
-            logo_scaled_y_stage <= 0;
-            logo_active_stage <= 0;
-            logo_div_sum_x_stage <= 0;
-            logo_div_sum_y_stage <= 0;
-            logo_mul3_x_stage <= 0;
-            logo_mul3_y_stage <= 0;
-            logo_quot_x_stage <= 0;
-            logo_quot_y_stage <= 0;
-            logo_mul3_x_stage2 <= 0;
-            logo_mul3_y_stage2 <= 0;
             logo_x_stage <= 0;
-            logo_y_stage <= 0;
+            logo_bank_stage <= 0;
+            logo_active_stage <= 0;
+            logo_x_stage2 <= 0;
+            logo_bank_stage2 <= 0;
+            logo_x_stage3 <= 0;
+            logo_bank_stage3 <= 0;
+            logo_address_calc_stage <= 0;
             logo_active_stage2 <= 0;
             logo_active_stage3 <= 0;
             logo_active_stage4 <= 0;
@@ -674,28 +749,19 @@ module video(
             frequency_stage5 <= frequency_stage4;
             text_stage6 <= text_stage5;
             frequency_stage6 <= frequency_stage5;
-            logo_div_sum_x_stage <= {4'b0, logo_scaled_x_stage[10:4]} +
-                                    {3'b0, logo_scaled_x_stage[3:0]};
-            logo_div_sum_y_stage <= {4'b0, logo_scaled_y_stage[10:4]} +
-                                    {3'b0, logo_scaled_y_stage[3:0]};
-            logo_mul3_x_stage <= ({2'b0, logo_scaled_x_stage[10:4]} << 1) +
-                                  {2'b0, logo_scaled_x_stage[10:4]};
-            logo_mul3_y_stage <= ({2'b0, logo_scaled_y_stage[10:4]} << 1) +
-                                  {2'b0, logo_scaled_y_stage[10:4]};
+            logo_x_stage2 <= logo_x_stage;
+            logo_bank_stage2 <= logo_bank_stage;
             logo_active_stage2 <= logo_active_stage;
-            logo_quot_x_stage <= logo_div_sum_x_stage / 7'd5;
-            logo_quot_y_stage <= logo_div_sum_y_stage / 7'd5;
-            logo_mul3_x_stage2 <= logo_mul3_x_stage;
-            logo_mul3_y_stage2 <= logo_mul3_y_stage;
+            logo_x_stage3 <= logo_x_stage2;
+            logo_bank_stage3 <= logo_bank_stage2;
             logo_active_stage3 <= logo_active_stage2;
-            logo_x_stage <= logo_quot_x_stage + logo_mul3_x_stage2;
-            logo_y_stage <= logo_quot_y_stage + logo_mul3_y_stage2;
+            logo_address_calc_stage <= {logo_bank_stage3, logo_x_stage3};
             logo_active_stage4 <= logo_active_stage3;
-            logo_address_stage <= logo_y_stage * 240 + logo_x_stage;
+            logo_address_stage <= logo_address_calc_stage;
             logo_active_stage5 <= logo_active_stage4;
             // Address and enable both describe stage 5; the RAM result is stage 6.
             if (logo_active_stage5)
-                pixel <= pixels[logo_address_stage];
+                pixel <= line_pixels[logo_address_stage];
             pixel_delay <= pixel;
             pixel_delay2 <= pixel_delay;
             pixel_delay3 <= pixel_delay2;
@@ -705,15 +771,9 @@ module video(
             logo_active_stage9 <= logo_active_stage8;
             logo_active_stage10 <= logo_active_stage9;
             logo_active_stage6 <= logo_active_stage5;
-            logo_active_stage <= in_logo;
-            logo_scaled_x_stage <= in_logo
-                                       ? logo_scaled_x[10:0] +
-                                         (callsign_length == 0 ? 11'd0 : 11'd4)
-                                       : 11'd0;
-            logo_scaled_y_stage <= in_logo
-                                       ? logo_scaled_y[10:0] +
-                                         (callsign_length == 0 ? 11'd0 : 11'd4)
-                                       : 11'd0;
+            logo_active_stage <= in_logo && line_valid;
+            logo_x_stage <= in_logo ? logo_relative_x[9:0] : 10'd0;
+            logo_bank_stage <= display_bank;
             border_stage <= box_border;
             fill_stage <= in_rounded_box && !box_border;
             text_relative_x_stage0 <= in_text_area ? text_relative_x : 12'd0;
@@ -731,6 +791,7 @@ module video(
                                               : text_relative_y_stage0[5:3];
             text_bounds_stage1 <= text_bounds_stage0;
             callsign_length_stage1 <= callsign_length_stage0;
+            callsign_length_stage2 <= callsign_length_stage1;
             callsign_stage2 <= callsign_stage1;
             character_index_stage1 <= character_index_from_units;
             character_row_stage1 <= character_row_units_stage1;
@@ -741,7 +802,9 @@ module video(
                 : 8'h20;
             character_row_stage <= character_row_stage1;
             character_column_stage <= character_column_stage1;
-            text_valid_stage <= text_valid_stage1;
+            text_valid_stage <= text_valid_stage1 &&
+                                character_index_stage1 < callsign_length_stage2 &&
+                                character_column_stage1 < 5;
             frequency_x_stage0 <= in_frequency_area ? frequency_x : 12'd0;
             frequency_y_stage0 <= in_frequency_area ? frequency_y : 12'd0;
             frequency_bounds_stage0 <= in_frequency_area;
@@ -757,6 +820,7 @@ module video(
                                              : frequency_y_stage0[4:2];
             frequency_bounds_stage1 <= frequency_bounds_stage0;
             frequency_length_stage1 <= frequency_length_stage0;
+            frequency_length_stage2 <= frequency_length_stage1;
             frequency_data_stage2 <= frequency_data_stage1;
             frequency_index_stage1 <= frequency_index_from_units;
             frequency_row_stage1 <= frequency_row_units_stage1;
@@ -767,7 +831,9 @@ module video(
                 : 8'h20;
             frequency_row_stage <= frequency_row_stage1;
             frequency_column_stage <= frequency_column_stage1;
-            frequency_valid_stage <= frequency_valid_stage1;
+            frequency_valid_stage <= frequency_valid_stage1 &&
+                                     frequency_index_stage1 < frequency_length_stage2 &&
+                                     frequency_column_stage1 < 5;
         end
     end
 endmodule

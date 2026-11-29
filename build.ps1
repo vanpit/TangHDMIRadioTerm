@@ -10,7 +10,7 @@ foreach ($tool in @('yosys', 'nextpnr-himbaechel', 'gowin_pack')) {
         throw "Missing $tool. Set OSS_CAD_SUITE or use -OssCadSuite."
     }
 }
-foreach ($asset in @('logo.mem', 'palette.mem')) {
+foreach ($asset in @('logo.mem', 'logo_size.vh', 'palette.mem')) {
     if (-not (Test-Path $asset)) {
         throw "Missing $asset. Run generate_logo.py first."
     }

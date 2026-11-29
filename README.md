@@ -6,9 +6,11 @@ The output is fixed at 1280x720, 60 Hz (16:9); the display must support this
 mode. EDID-based mode selection is not used.
 The supplied logo is shown at 150x150 pixels at the top-right while a callsign
 is set; in the cleared state it is centered at 600x600 pixels, preserving its
-aspect ratio. Callsigns use a 200% font scale when the full text fits, and
-automatically return to 100% for long callsigns. The frequency is shown in blue
-below the callsign frame at half the callsign's font size.
+aspect ratio. The center and corner logos are stored separately at their
+displayed 600x600 and 150x150 sizes. Callsigns use a 200% font scale when the
+full text fits, and automatically return to 100% for long callsigns. The
+frequency is shown in blue below the callsign frame at half the callsign's font
+size.
 
 LED0 (FPGA pin 15) indicates UART reception: it lights for 100 ms after each
 valid UART byte and remains lit while bytes arrive less than 100 ms apart. It
@@ -24,11 +26,17 @@ directory to the script:
 ```
 
 The bitstream is written to `build\radio_callsign.fs`. The project includes
-pre-generated `logo.mem` and `palette.mem`; regenerate them from the attached
-PNG with Pillow if needed:
+pre-generated `logo.mem`, `logo_size.vh` and `palette.mem`; regenerate both logo
+sizes and their shared 64-color palette from the PNG with Pillow if needed:
 
 ```powershell
 python .\generate_logo.py 'C:\path\to\SQ8MSX_round_logo_QRZ.png'
+```
+
+With Pillow installed, test the logo generator using:
+
+```powershell
+python -m unittest test_generate_logo
 ```
 
 ## SRAM programming

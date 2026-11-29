@@ -26,10 +26,8 @@ module video_sim;
         .hsync(hsync), .vsync(vsync), .active(active), .rgb(rgb)
     );
 
-    task check_pixel_stream;
-        input integer start_x;
-        input integer start_y;
-        input integer count;
+    task check_logo_line;
+        input integer row;
         input integer corner;
         integer cycle;
         integer expected_x;
@@ -37,9 +35,9 @@ module video_sim;
         integer left;
         integer top;
         integer size;
-        integer source_x;
-        integer source_y;
-        integer palette_index;
+        integer address;
+        integer run_left;
+        integer index;
         reg expected_active;
         reg [23:0] expected_rgb;
         begin
@@ -51,37 +49,47 @@ module video_sim;
             @(posedge clk);
             @(negedge clk);
             reset = 0;
-            dut.x = start_x;
-            dut.y = start_y;
             left = corner ? 1114 : 340;
             top = corner ? 16 : 60;
             size = corner ? 150 : 600;
-            for (cycle = 0; cycle < count + 10; cycle = cycle + 1) begin
+            dut.x = 0;
+            dut.y = top + row - 1;
+            address = dut.logo_rom[(corner ? 600 : 0) + row];
+            run_left = 0;
+            index = 0;
+            for (cycle = 0; cycle < 3 * 1650 + 10; cycle = cycle + 1) begin
                 @(posedge clk);
                 #1;
-                if (cycle >= 10) begin
-                    expected_x = (start_x + cycle - 10) % 1650;
-                    expected_y = (start_y + (start_x + cycle - 10) / 1650) % 750;
+                if (cycle >= 1650 + 10) begin
+                    expected_x = (cycle - 1650 - 10) % 1650;
+                    expected_y = top + row + (cycle - 1650 - 10) / 1650;
                     expected_active = expected_x < 1280 && expected_y < 720;
                     expected_rgb = 0;
+                    if (expected_x == 0 && expected_y < top + size) begin
+                        address = dut.logo_rom[(corner ? 600 : 0) + expected_y - top];
+                        run_left = 0;
+                    end
                     if (expected_active &&
                         expected_x >= left && expected_x < left + size &&
                         expected_y >= top && expected_y < top + size) begin
-                        source_x = corner ? ((expected_x - left) * 8 + 4) / 5
-                                          : (expected_x - left) * 2 / 5;
-                        source_y = corner ? ((expected_y - top) * 8 + 4) / 5
-                                          : (expected_y - top) * 2 / 5;
-                        palette_index = (source_y * 240 + source_x) % 63 + 1;
-                        expected_rgb = 24'h010101 * palette_index;
+                        if (run_left == 0) begin
+                            run_left = dut.logo_rom[address] >> 6;
+                            index = dut.logo_rom[address] & 63;
+                            address = address + 1;
+                        end
+                        expected_rgb = dut.palette[index];
+                        run_left = run_left - 1;
                     end
                     if (rgb !== expected_rgb || active !== expected_active ||
                         hsync !== (expected_x >= 1390 && expected_x < 1430) ||
-                        vsync !== (expected_y >= 725 && expected_y < 730))
+                        vsync !== 0)
                         $fatal(1, "Pixel stream (%0d,%0d), corner=%0d: RGB=%h expected=%h active=%b expected=%b",
                                expected_x, expected_y, corner, rgb, expected_rgb,
                                active, expected_active);
                 end
             end
+            if (run_left != 0)
+                $fatal(1, "Final run exceeded row width");
         end
     endtask
 
@@ -90,7 +98,7 @@ module video_sim;
         dut.x = 12'd340;
         dut.y = 12'd60;
         #1;
-        if (!dut.in_logo || dut.logo_size != 600 || dut.logo_address != 0)
+        if (!dut.in_logo || dut.logo_size != 600 || dut.logo_relative_x != 0)
             $fatal(1, "Enlarged logo was not centered in the startup state");
 
         callsign_length = 6;
@@ -110,6 +118,21 @@ module video_sim;
         #1;
         if (dut.in_text)
             $fatal(1, "A glyph's unlit pixel was rendered");
+
+        callsign[127 - 5 * 8 -: 8] = "A";
+        @(negedge clk);
+        dut.x = 12'd848;
+        dut.y = 12'd304;
+        repeat (11) @(posedge clk);
+        #1;
+        if (rgb !== 24'hffffff)
+            $fatal(1, "Last callsign character was not rendered");
+        @(negedge clk);
+        dut.x = 12'd944;
+        repeat (11) @(posedge clk);
+        #1;
+        if (rgb !== 24'h000000)
+            $fatal(1, "Text extended past the callsign");
 
         dut.x = 12'd336;
         dut.y = 12'd360;
@@ -175,38 +198,38 @@ module video_sim;
         dut.x = 12'd1114;
         dut.y = 12'd16;
         #1;
-        if (!dut.in_logo || dut.logo_size != 150 || dut.logo_address != 0)
+        if (!dut.in_logo || dut.logo_size != 150 || dut.logo_relative_x != 0)
             $fatal(1, "Logo was not placed at the top-right");
         dut.x = 12'd1263;
         dut.y = 12'd165;
         #1;
-        if (!dut.in_logo || dut.logo_address != 16'd57599)
-            $fatal(1, "Center-sampled corner logo did not include its final source pixel");
+        if (!dut.in_logo || dut.logo_relative_x != 149 || dut.logo_relative_y != 149)
+            $fatal(1, "Corner logo did not include its final source pixel");
 
         callsign_length = 0;
         frequency_length = 0;
         dut.x = 12'd340;
         dut.y = 12'd60;
         #1;
-        if (!dut.in_logo || dut.logo_size != 600 || dut.logo_address != 0)
+        if (!dut.in_logo || dut.logo_size != 600 || dut.logo_relative_x != 0)
             $fatal(1, "Enlarged logo was not centered when entries were cleared");
 
         dut.x = 12'd342;
         dut.y = 12'd62;
         #1;
-        if (!dut.in_logo || dut.logo_address != 0)
-            $fatal(1, "Logo pixels were not enlarged equally in both dimensions");
+        if (!dut.in_logo || dut.logo_relative_x != 2 || dut.logo_relative_y != 2)
+            $fatal(1, "Center logo did not map to native source pixels");
 
         dut.x = 12'd343;
         dut.y = 12'd63;
         #1;
-        if (!dut.in_logo || dut.logo_address != 16'd241)
-            $fatal(1, "Logo source pixels were not mapped at 2.5x scale");
+        if (!dut.in_logo || dut.logo_relative_x != 3 || dut.logo_relative_y != 3)
+            $fatal(1, "Center logo did not preserve adjacent native pixels");
 
         dut.x = 12'd939;
         dut.y = 12'd659;
         #1;
-        if (!dut.in_logo || dut.logo_address != 16'd57599)
+        if (!dut.in_logo || dut.logo_relative_x != 599 || dut.logo_relative_y != 599)
             $fatal(1, "Centered logo did not preserve the source image dimensions");
 
         dut.x = 12'd940;
@@ -258,17 +281,43 @@ module video_sim;
         if (!vsync || active)
             $fatal(1, "Vertical sync was not aligned with its sampled blanking pixel");
 
-        // Distinct nonblack source pixels expose skipped reads and one-pixel shifts.
+        check_logo_line(0, 0);
+        check_logo_line(1, 0);
+        check_logo_line(299, 0);
+        check_logo_line(599, 0);
+        check_logo_line(0, 1);
+        check_logo_line(149, 1);
+
+        // A mode change mid-line must not display a buffer from the old image.
+        @(negedge clk);
+        reset = 1;
+        callsign_length = 0;
+        @(posedge clk);
+        @(negedge clk);
+        reset = 0;
+        dut.x = 0;
+        dut.y = 59;
+        while (dut.y != 60 || dut.x != 500) @(negedge clk);
+        callsign_length = 6;
+        #1;
+        if (dut.line_valid)
+            $fatal(1, "Old center line remained valid after a mode change");
+        while (dut.y != 61 || dut.x != 1100) @(negedge clk);
+        if (dut.line_valid)
+            $fatal(1, "Old-mode prefetched line was displayed");
+        while (dut.y != 62 || dut.x != 1100) @(negedge clk);
+        if (!dut.line_valid)
+            $fatal(1, "Corner rendering did not recover after mode change");
+
+        // Alternating single-pixel runs exercise the shortest possible run.
+        // The row still fits within the 1650-cycle decode budget.
         for (memory_index = 0; memory_index < 64; memory_index = memory_index + 1)
             dut.palette[memory_index] = 24'h010101 * memory_index;
-        for (memory_index = 0; memory_index < 57600; memory_index = memory_index + 1)
-            dut.pixels[memory_index] = memory_index % 63 + 1;
-        check_pixel_stream(338, 60, 620, 0);
-        check_pixel_stream(338, 659, 620, 0);
-        check_pixel_stream(1112, 16, 190, 1);
-        check_pixel_stream(1112, 165, 190, 1);
-        check_pixel_stream(1646, 719, 30, 1);
-        check_pixel_stream(1388, 725, 50, 1);
+        dut.logo_rom[599] = dut.LOGO_ROM_WORDS - 600;
+        for (memory_index = 0; memory_index < 600; memory_index = memory_index + 1)
+            dut.logo_rom[dut.LOGO_ROM_WORDS - 600 + memory_index] =
+                16'd64 + (memory_index % 63 + 1);
+        check_logo_line(599, 0);
 
         $display("PASS: callsign rendering, rounded frame, logo sampling, and pipeline alignment");
         $finish;
