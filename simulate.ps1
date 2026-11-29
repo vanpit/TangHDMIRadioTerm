@@ -1,0 +1,22 @@
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+foreach ($tool in @('iverilog', 'vvp')) {
+    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+        throw "Missing $tool. Install Icarus Verilog or use OSS CAD Suite."
+    }
+}
+New-Item -ItemType Directory -Force build | Out-Null
+
+$simulations = @(
+    @{ Top = 'uart_rx_sim'; Files = @('uart_rx_sim.v', 'uart_rx.v') },
+    @{ Top = 'callsign_protocol_sim'; Files = @('callsign_protocol_sim.v', 'callsign_protocol.v') },
+    @{ Top = 'video_sim'; Files = @('video_sim.v', 'video.v') },
+    @{ Top = 'edid_reader_sim'; Files = @('edid_reader_sim.v', 'edid_reader.v') }
+)
+foreach ($simulation in $simulations) {
+    $output = "build\$($simulation.Top).vvp"
+    & iverilog -g2012 -s $simulation.Top -o $output $simulation.Files
+    if ($LASTEXITCODE -ne 0) { throw "Icarus compilation failed: $($simulation.Top)" }
+    & vvp $output
+    if ($LASTEXITCODE -ne 0) { throw "Simulation failed: $($simulation.Top)" }
+}
