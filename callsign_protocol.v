@@ -9,7 +9,8 @@ module callsign_protocol (
     output reg [4:0] callsign_length = 0,
     output reg [127:0] callsign_colors = {16{8'hff}},
     output reg [127:0] frequency = {16{8'h20}},
-    output reg [4:0] frequency_length = 0
+    output reg [4:0] frequency_length = 0,
+    output reg [23:0] frequency_color = 24'h4080ff
 );
     localparam [2:0] WAIT_SOF = 3'd0;
     localparam [2:0] READ_VERSION = 3'd1;
@@ -24,6 +25,7 @@ module callsign_protocol (
     localparam [7:0] CLEAR_ENTRY = 8'h03;
     localparam [7:0] GET_DEVICE_ID = 8'h04;
     localparam [7:0] SET_CALLSIGN_COLORS = 8'h05;
+    localparam [7:0] SET_FREQUENCY_COLOR = 8'h06;
 
     reg [2:0] state = WAIT_SOF;
     reg [7:0] version = 0;
@@ -82,6 +84,7 @@ module callsign_protocol (
                 SET_CALLSIGN: is_payload_character = is_callsign_character(value);
                 SET_FREQUENCY: is_payload_character = is_frequency_character(value);
                 SET_CALLSIGN_COLORS: is_payload_character = 1'b1;
+                SET_FREQUENCY_COLOR: is_payload_character = 1'b1;
                 default: is_payload_character = 1'b0;
             endcase
         end
@@ -162,12 +165,17 @@ module callsign_protocol (
                                     end
                                 end
                             end
+                            SET_FREQUENCY_COLOR: begin
+                                if (payload_length == 3)
+                                    frequency_color <= {payload[0], payload[1], payload[2]};
+                            end
                             CLEAR_ENTRY: begin
                                 callsign <= {16{8'h20}};
                                 callsign_length <= 0;
                                 callsign_colors <= {16{8'hff}};
                                 frequency <= {16{8'h20}};
                                 frequency_length <= 0;
+                                frequency_color <= 24'h4080ff;
                             end
                             GET_DEVICE_ID: identify_request <= 1'b1;
                         endcase

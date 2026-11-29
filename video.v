@@ -18,6 +18,7 @@ module video(
     input wire [127:0] callsign_colors,
     input wire [127:0] frequency,
     input wire [4:0] frequency_length,
+    input wire [23:0] frequency_color,
     output reg hsync,
     output reg vsync,
     output reg active,
@@ -256,6 +257,8 @@ module video(
     reg fill_stage2 = 0;
     reg text_stage = 0;
     reg frequency_stage = 0;
+    reg [23:0] frequency_color_pipe [0:9];
+    integer color_stage_index;
     reg [7:0] character_stage = 0;
     reg [2:0] character_row_stage = 0;
     reg [2:0] character_column_stage = 0;
@@ -560,6 +563,8 @@ module video(
             fill_stage2 <= 0;
             text_stage <= 0;
             frequency_stage <= 0;
+            for (color_stage_index = 0; color_stage_index < 10; color_stage_index = color_stage_index + 1)
+                frequency_color_pipe[color_stage_index] <= 0;
             character_stage <= 0;
             character_row_stage <= 0;
             character_column_stage <= 0;
@@ -733,7 +738,7 @@ module video(
             rgb <= text_stage6 ? {text_color_stage6[7:5], text_color_stage6[7:5], text_color_stage6[7:6],
                                   text_color_stage6[4:2], text_color_stage6[4:2], text_color_stage6[4:3],
                                   {4{text_color_stage6[1:0]}}} :
-                   frequency_stage6 ? 24'h4080ff :
+                   frequency_stage6 ? frequency_color_pipe[9] :
                    border_stage10 ? 24'h909090 :
                    fill_stage10 ? 24'h202020 :
                    logo_active_stage10 ? palette[pixel_delay4] : 24'h000000;
@@ -762,6 +767,9 @@ module video(
                                frequency_pixel(frequency_character_stage,
                                                frequency_row_stage,
                                                frequency_column_stage);
+            frequency_color_pipe[0] <= frequency_color;
+            for (color_stage_index = 1; color_stage_index < 10; color_stage_index = color_stage_index + 1)
+                frequency_color_pipe[color_stage_index] <= frequency_color_pipe[color_stage_index - 1];
             text_stage2 <= text_stage;
             frequency_stage2 <= frequency_stage;
             text_stage3 <= text_stage2;

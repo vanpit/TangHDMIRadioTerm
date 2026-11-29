@@ -19,6 +19,7 @@ module top(
     wire [127:0] callsign_colors;
     wire [127:0] frequency;
     wire [4:0] frequency_length;
+    wire [23:0] frequency_color;
 
     uart_rx #(.CLK_HZ(27000000), .BAUD(115200)) receiver (
         .clk(clk),
@@ -40,7 +41,8 @@ module top(
         .callsign_length(callsign_length),
         .callsign_colors(callsign_colors),
         .frequency(frequency),
-        .frequency_length(frequency_length)
+        .frequency_length(frequency_length),
+        .frequency_color(frequency_color)
     );
 
     device_id_response id_response (
@@ -77,6 +79,7 @@ module top(
         .callsign(callsign), .callsign_length(callsign_length),
         .callsign_colors(callsign_colors),
         .frequency(frequency), .frequency_length(frequency_length),
+        .frequency_color(frequency_color),
         .hsync(hs), .vsync(vs),
         .active(active), .rgb(rgb)
     );

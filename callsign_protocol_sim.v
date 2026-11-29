@@ -10,6 +10,7 @@ module callsign_protocol_sim;
     wire [127:0] callsign_colors;
     wire [127:0] frequency;
     wire [4:0] frequency_length;
+    wire [23:0] frequency_color;
 
     always #5 clk = ~clk;
 
@@ -17,7 +18,8 @@ module callsign_protocol_sim;
         .clk(clk), .rx_data(rx_data), .rx_valid(rx_valid),
         .callsign(callsign), .callsign_length(callsign_length),
         .callsign_colors(callsign_colors),
-        .frequency(frequency), .frequency_length(frequency_length)
+        .frequency(frequency), .frequency_length(frequency_length),
+        .frequency_color(frequency_color)
     );
 
     function [7:0] crc8_next;
@@ -76,8 +78,18 @@ module callsign_protocol_sim;
         #1;
         if (callsign_length !== 0 || frequency_length !== 0 ||
             callsign !== {16{8'h20}} || frequency !== {16{8'h20}} ||
-            callsign_colors !== {16{8'hff}})
+            callsign_colors !== {16{8'hff}} || frequency_color !== 24'h4080ff)
             $fatal(1, "Protocol did not start with empty entries");
+
+        send_frame(128'h12A55600000000000000000000000000, 3, 8'h06, 0);
+        if (frequency_color !== 24'h12a556)
+            $fatal(1, "Frequency color was not accepted before frequency");
+        send_frame(128'hABCDEF00000000000000000000000000, 2, 8'h06, 0);
+        send_frame(128'hABCDEF01000000000000000000000000, 4, 8'h06, 0);
+        send_frame(128'hABCDEF00000000000000000000000000, 3, 8'h06, 1);
+        send_frame(128'h00000000000000000000000000000000, 0, 8'h06, 0);
+        if (frequency_color !== 24'h12a556)
+            $fatal(1, "Invalid frequency color frame changed the color");
 
         send_frame(128'hE0000000000000000000000000000000, 1, 8'h05, 0);
         if (callsign_colors !== {16{8'hff}})
@@ -111,8 +123,17 @@ module callsign_protocol_sim;
         #1;
         if (frequency_length !== 11 ||
             frequency[127 -: 88] !== 88'h3134342E333030204D687A ||
-            callsign_length !== 6 || callsign_colors[127 -: 48] !== 48'hE01C03FFA500)
+            callsign_length !== 6 || callsign_colors[127 -: 48] !== 48'hE01C03FFA500 ||
+            frequency_color !== 24'h12a556)
             $fatal(1, "Frequency frame was not accepted independently of the callsign");
+
+        send_frame(128'hFF000000000000000000000000000000, 3, 8'h06, 0);
+        if (frequency_color !== 24'hff0000 || frequency_length !== 11 ||
+            callsign_colors[127 -: 48] !== 48'hE01C03FFA500)
+            $fatal(1, "Frequency color changed other display state");
+        send_frame(128'h3134342E333030204D687A0000000000, 11, 8'h02, 0);
+        if (frequency_color !== 24'hff0000)
+            $fatal(1, "Frequency update reset its color");
 
         send_frame(128'h3134342E333030000000000000000000, 7, 8'h02, 1);
         #1;
@@ -122,14 +143,15 @@ module callsign_protocol_sim;
 
         send_frame(128'h00000000000000000000000000000000, 0, 8'h03, 1);
         #1;
-        if (callsign_length !== 6 || frequency_length !== 11)
+        if (callsign_length !== 6 || frequency_length !== 11 ||
+            frequency_color !== 24'hff0000)
             $fatal(1, "Clear command with bad CRC changed an entry");
 
         send_frame(128'h00000000000000000000000000000000, 0, 8'h03, 0);
         #1;
         if (callsign_length !== 0 || frequency_length !== 0 ||
             callsign !== {16{8'h20}} || frequency !== {16{8'h20}} ||
-            callsign_colors !== {16{8'hff}})
+            callsign_colors !== {16{8'hff}} || frequency_color !== 24'h4080ff)
             $fatal(1, "Valid clear command did not clear both entries");
 
         send_frame(128'h412F2D00000000000000000000000000, 3, 8'h01, 0);

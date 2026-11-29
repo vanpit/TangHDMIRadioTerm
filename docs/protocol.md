@@ -19,9 +19,9 @@ field:
 |---|---:|---|
 | SOF | 1 byte | `0xA5` |
 | Version | 1 byte | `0x01` |
-| Command | 1 byte | `0x01` = set callsign; `0x02` = set frequency; `0x03` = clear entries; `0x04` = get device ID; `0x05` = set callsign colors; `0x84` = device ID response |
-| Length | 1 byte | Payload size: 1 through 16 for set commands; 0 for clear and get device ID; 20 for the device ID response |
-| Payload | Length bytes | Command-specific data: ASCII text for callsign, frequency and device ID; binary color bytes for callsign colors; absent for clear and get device ID |
+| Command | 1 byte | `0x01` = set callsign; `0x02` = set frequency; `0x03` = clear entries; `0x04` = get device ID; `0x05` = set callsign colors; `0x06` = set frequency color; `0x84` = device ID response |
+| Length | 1 byte | 1 through 16 for callsign, frequency and callsign colors; 3 for frequency color; 0 for clear and get device ID; 20 for the device ID response |
+| Payload | Length bytes | Command-specific data: ASCII text for callsign, frequency and device ID; binary color bytes for color commands; absent for clear and get device ID |
 | CRC-8 | 1 byte | CRC over Version through the last payload byte |
 
 The receiver ignores unsupported versions/commands, invalid lengths,
@@ -37,7 +37,8 @@ Strings are right-padded with spaces in their internal display buffers.
   Every accepted callsign command resets all callsign character colors to white,
   even if the callsign is unchanged.
 - **`0x02` — set frequency:** 1-16 ASCII characters from `A-Z`, `a-z`,
-  `0-9`, `.`, `,`, `+`, `-`, `/`, and space. The frequency is rendered in blue,
+  `0-9`, `.`, `,`, `+`, `-`, `/`, and space. The frequency is rendered in its
+  selected color (blue by default),
   centered below the callsign frame, without a separate frame. Its font is
   half the callsign font size (including when a long callsign uses the smaller
   fit-to-screen size).
@@ -66,7 +67,15 @@ Strings are right-padded with spaces in their internal display buffers.
   `abcabcab`, blue: `abababab`). Examples: `FF` white, `E0` red, `1C` green,
   `03` blue, `00` black. All 256 byte values are valid, including `A5`.
   Initial and cleared colors are white. Updating the frequency does not alter
-  callsign colors, and this command does not change the frequency's blue color.
+  callsign colors, and this command does not change the frequency color.
+- **`0x06` — set frequency color:** length must be exactly `3`. The payload
+  contains three binary bytes, `R G B`, with 8 bits per component (RGB888).
+  One color applies to the entire frequency text. Any byte value is valid,
+  including `A5`. A wrong length, version, or CRC leaves the color unchanged.
+  The default is `40 80 FF`, the original blue. This command can be sent before
+  or after the frequency; setting a frequency or callsign does not reset its
+  color. Clearing entries resets the frequency color to the default. This
+  command does not affect the callsign or its colors.
 
 Use the conventional decimal point and unit text directly in the payload, for
 example `144.300 MHz`. The display has glyphs for digits, letters, and common
@@ -104,6 +113,14 @@ A5 01 02 0B 31 34 34 2E 33 30 30 20 4D 68 7A 29
 ```
 
 `29` is the CRC-8 for `01 02 0B 31 34 34 2E 33 30 30 20 4D 68 7A`.
+
+This frame sets the entire frequency text to red (`FF 00 00`):
+
+```text
+A5 01 06 03 FF 00 00 73
+```
+
+`73` is the CRC-8 for `01 06 03 FF 00 00`.
 
 After setting `SQ8MSX`, this frame gives its six characters red, green, blue,
 white, RGB332 `A5`, and black, respectively:

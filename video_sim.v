@@ -9,6 +9,7 @@ module video_sim;
     reg [127:0] callsign_colors = {16{8'hff}};
     reg [127:0] frequency = {16{8'h20}};
     reg [4:0] frequency_length = 0;
+    reg [23:0] frequency_color = 24'h4080ff;
     wire hsync, vsync, active;
     wire [23:0] rgb;
 
@@ -25,6 +26,7 @@ module video_sim;
         .callsign(callsign), .callsign_length(callsign_length),
         .callsign_colors(callsign_colors),
         .frequency(frequency), .frequency_length(frequency_length),
+        .frequency_color(frequency_color),
         .hsync(hsync), .vsync(vsync), .active(active), .rgb(rgb)
     );
 
@@ -236,6 +238,35 @@ module video_sim;
         #1;
         if (rgb !== 24'h4080ff || !active || hsync || vsync)
             $fatal(1, "Frequency RGB was not aligned with active video and sync");
+
+        @(negedge clk);
+        dut.x = 12'd392;
+        frequency_color = 24'h12a556;
+        repeat (11) @(posedge clk);
+        #1;
+        if (rgb !== 24'h12a556)
+            $fatal(1, "Custom frequency color was not displayed");
+        @(negedge clk);
+        dut.x = 12'd448;
+        repeat (11) @(posedge clk);
+        #1;
+        if (rgb !== 24'h12a556)
+            $fatal(1, "Frequency characters did not share one color");
+        @(negedge clk);
+        force dut.x = 12'd448;
+        repeat (11) @(posedge clk);
+        @(negedge clk);
+        frequency_color = 24'hff0000;
+        repeat (10) @(posedge clk);
+        #1;
+        if (rgb !== 24'h12a556)
+            $fatal(1, "Frequency color changed before the pixel pipeline");
+        @(posedge clk);
+        #1;
+        if (rgb !== 24'hff0000)
+            $fatal(1, "Frequency color was not aligned with the pixel pipeline");
+        release dut.x;
+        frequency_color = 24'h4080ff;
 
         callsign_length = 16;
         #1;
