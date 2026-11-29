@@ -10,6 +10,10 @@ long callsigns. The frequency is shown in blue below the callsign frame at half
 the callsign's font size. The existing EDID-based display mode selection is
 retained.
 
+LED0 (FPGA pin 15) indicates UART reception: it lights for 100 ms after each
+valid UART byte and remains lit while bytes arrive less than 100 ms apart. It
+does not indicate whether a complete protocol frame was accepted.
+
 ## Build
 
 Install OSS CAD Suite and make it available on `PATH`, or pass its installation
@@ -50,7 +54,23 @@ location, then pass both explicitly:
   -CableIndex 4 -Location 12345
 ```
 
-Do not select operations that erase or program flash.
+## Flash programming
+
+Flash programming replaces the existing FPGA image. With openFPGALoader:
+
+```powershell
+openFPGALoader -b tangnano20k --write-flash build\radio_callsign.fs
+```
+
+Alternatively, after scanning for the board's cable and location as above, use
+Gowin Programmer's external flash erase, program and verify operation:
+
+```powershell
+& 'C:\path\to\programmer_cli.exe' --cable-index 4 --location 12345 `
+  --device GW2AR-18C --operation_index 9 --fsFile build\radio_callsign.fs
+```
+
+The programmed image is retained across power cycles.
 
 The board UART RX is FPGA pin 70 (UART COM TX from the host to the FPGA).
 Use the serial port exposed by the board, configure 115200 baud, 8 data bits,

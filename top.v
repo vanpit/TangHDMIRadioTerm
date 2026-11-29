@@ -3,6 +3,7 @@
 module top(
     input wire clk,
     input wire uart_rx,
+    output wire uart_led_n,
     inout wire edid_scl,
     inout wire edid_sda,
     output wire tmds_clk_p,
@@ -30,6 +31,10 @@ module top(
         .rx(uart_rx),
         .data(received_byte),
         .data_valid(received_valid)
+    );
+
+    uart_activity_led activity_led (
+        .clk(clk), .activity(received_valid), .led_n(uart_led_n)
     );
 
     callsign_protocol protocol (
