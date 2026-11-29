@@ -7,6 +7,7 @@ module callsign_protocol_sim;
     reg rx_valid = 0;
     wire [127:0] callsign;
     wire [4:0] callsign_length;
+    wire [127:0] callsign_colors;
     wire [127:0] frequency;
     wire [4:0] frequency_length;
 
@@ -15,6 +16,7 @@ module callsign_protocol_sim;
     callsign_protocol dut (
         .clk(clk), .rx_data(rx_data), .rx_valid(rx_valid),
         .callsign(callsign), .callsign_length(callsign_length),
+        .callsign_colors(callsign_colors),
         .frequency(frequency), .frequency_length(frequency_length)
     );
 
@@ -73,13 +75,27 @@ module callsign_protocol_sim;
     initial begin
         #1;
         if (callsign_length !== 0 || frequency_length !== 0 ||
-            callsign !== {16{8'h20}} || frequency !== {16{8'h20}})
+            callsign !== {16{8'h20}} || frequency !== {16{8'h20}} ||
+            callsign_colors !== {16{8'hff}})
             $fatal(1, "Protocol did not start with empty entries");
+
+        send_frame(128'hE0000000000000000000000000000000, 1, 8'h05, 0);
+        if (callsign_colors !== {16{8'hff}})
+            $fatal(1, "Colors accepted without a callsign");
 
         send_frame(128'h5351384D535800000000000000000000, 6, 8'h01, 0);
         #1;
         if (callsign_length !== 6 || callsign[127 -: 48] !== 48'h5351384D5358)
             $fatal(1, "Valid callsign frame was not accepted");
+
+        send_frame(128'hE01C03FFA50000000000000000000000, 6, 8'h05, 0);
+        if (callsign_colors[127 -: 48] !== 48'hE01C03FFA500)
+            $fatal(1, "Valid color frame was not accepted");
+        send_frame(128'h00000000000000000000000000000000, 5, 8'h05, 0);
+        send_frame(128'h00000000000000000000000000000000, 7, 8'h05, 0);
+        send_frame(128'h00000000000000000000000000000000, 6, 8'h05, 1);
+        if (callsign_colors[127 -: 48] !== 48'hE01C03FFA500)
+            $fatal(1, "Invalid color frame changed the colors");
 
         send_frame(128'h41424300000000000000000000000000, 3, 8'h01, 1);
         #1;
@@ -95,7 +111,7 @@ module callsign_protocol_sim;
         #1;
         if (frequency_length !== 11 ||
             frequency[127 -: 88] !== 88'h3134342E333030204D687A ||
-            callsign_length !== 6)
+            callsign_length !== 6 || callsign_colors[127 -: 48] !== 48'hE01C03FFA500)
             $fatal(1, "Frequency frame was not accepted independently of the callsign");
 
         send_frame(128'h3134342E333030000000000000000000, 7, 8'h02, 1);
@@ -112,8 +128,21 @@ module callsign_protocol_sim;
         send_frame(128'h00000000000000000000000000000000, 0, 8'h03, 0);
         #1;
         if (callsign_length !== 0 || frequency_length !== 0 ||
-            callsign !== {16{8'h20}} || frequency !== {16{8'h20}})
+            callsign !== {16{8'h20}} || frequency !== {16{8'h20}} ||
+            callsign_colors !== {16{8'hff}})
             $fatal(1, "Valid clear command did not clear both entries");
+
+        send_frame(128'h412F2D00000000000000000000000000, 3, 8'h01, 0);
+        send_frame(128'hE01C0300000000000000000000000000, 3, 8'h05, 0);
+        if (callsign_colors[127 -: 24] !== 24'hE01C03)
+            $fatal(1, "Colors for punctuation were not accepted");
+        send_frame(128'h412F2D00000000000000000000000000, 3, 8'h01, 0);
+        if (callsign_colors !== {16{8'hff}})
+            $fatal(1, "New callsign did not reset colors");
+        send_frame(128'h4142434445464748494A4B4C4D4E4F50, 16, 8'h01, 0);
+        send_frame(128'h000102030405060708090A0B0C0D0E0F, 16, 8'h05, 0);
+        if (callsign_colors !== 128'h000102030405060708090A0B0C0D0E0F)
+            $fatal(1, "Colors for 16-character callsign were not accepted");
 
         $display("PASS: callsign and frequency frames with CRC validation");
         $finish;

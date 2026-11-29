@@ -6,6 +6,7 @@ module video_sim;
     reg reset = 0;
     reg [127:0] callsign = {16{8'h20}};
     reg [4:0] callsign_length = 0;
+    reg [127:0] callsign_colors = {16{8'hff}};
     reg [127:0] frequency = {16{8'h20}};
     reg [4:0] frequency_length = 0;
     wire hsync, vsync, active;
@@ -22,6 +23,7 @@ module video_sim;
         .v_sync_start(12'd725), .v_sync_end(12'd730),
         .v_sync_positive(1'b1),
         .callsign(callsign), .callsign_length(callsign_length),
+        .callsign_colors(callsign_colors),
         .frequency(frequency), .frequency_length(frequency_length),
         .hsync(hsync), .vsync(vsync), .active(active), .rgb(rgb)
     );
@@ -94,6 +96,8 @@ module video_sim;
     endtask
 
     integer memory_index;
+    integer pixel_cycle;
+    reg [23:0] expected_text_pixels [0:219];
     initial begin
         dut.x = 12'd340;
         dut.y = 12'd60;
@@ -127,6 +131,45 @@ module video_sim;
         #1;
         if (rgb !== 24'hffffff)
             $fatal(1, "Last callsign character was not rendered");
+        callsign[127 - 8 -: 8] = "A";
+        callsign_colors[127 -: 16] = 16'he01c;
+        @(negedge clk);
+        dut.x = 12'd368;
+        dut.y = 12'd304;
+        repeat (11) @(posedge clk);
+        #1;
+        if (rgb !== 24'hff0000)
+            $fatal(1, "First callsign character was not red");
+        @(negedge clk);
+        dut.x = 12'd464;
+        repeat (11) @(posedge clk);
+        #1;
+        if (rgb !== 24'h00ff00)
+            $fatal(1, "Second callsign character was not green");
+        @(negedge clk);
+        dut.x = 12'd352;
+        dut.y = 12'd304;
+        for (pixel_cycle = 0; pixel_cycle < 220; pixel_cycle = pixel_cycle + 1) begin
+            #1;
+            expected_text_pixels[pixel_cycle] = dut.in_text
+                ? (dut.character_index == 0 ? 24'hff0000 : 24'h00ff00)
+                : 24'h202020;
+            @(posedge clk);
+            #1;
+            if (pixel_cycle >= 10 &&
+                rgb !== expected_text_pixels[pixel_cycle - 10])
+                $fatal(1, "Callsign color pipeline mismatch at pixel %0d: %h expected %h",
+                       pixel_cycle, rgb, expected_text_pixels[pixel_cycle - 10]);
+            @(negedge clk);
+        end
+        callsign_colors[127 -: 8] = 8'ha5;
+        @(negedge clk);
+        dut.x = 12'd368;
+        repeat (11) @(posedge clk);
+        #1;
+        if (rgb !== 24'hb62455)
+            $fatal(1, "RGB332 color expansion was incorrect: %h", rgb);
+        callsign_colors = {16{8'hff}};
         @(negedge clk);
         dut.x = 12'd944;
         repeat (11) @(posedge clk);
@@ -200,6 +243,17 @@ module video_sim;
             dut.frequency_pixel_size != 4)
             $fatal(1, "A long callsign was not scaled to fit the display");
 
+        callsign[7:0] = "A";
+        callsign_colors[7:0] = 8'h03;
+        @(negedge clk);
+        dut.x = 12'd984;
+        dut.y = 12'd332;
+        repeat (11) @(posedge clk);
+        #1;
+        if (rgb !== 24'h0000ff)
+            $fatal(1, "Last character of a long callsign was not blue");
+        callsign_colors = {16{8'hff}};
+
         dut.x = 12'd516;
         dut.y = 12'd453;
         #1;
@@ -253,6 +307,7 @@ module video_sim;
         if (dut.in_logo)
             $fatal(1, "Centered logo exceeded its 600-pixel width");
 
+        @(negedge clk);
         dut.x = 12'd339;
         dut.y = 12'd60;
         #1;

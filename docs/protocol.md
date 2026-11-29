@@ -19,9 +19,9 @@ field:
 |---|---:|---|
 | SOF | 1 byte | `0xA5` |
 | Version | 1 byte | `0x01` |
-| Command | 1 byte | `0x01` = set callsign; `0x02` = set frequency; `0x03` = clear entries; `0x04` = get device ID; `0x84` = device ID response |
+| Command | 1 byte | `0x01` = set callsign; `0x02` = set frequency; `0x03` = clear entries; `0x04` = get device ID; `0x05` = set callsign colors; `0x84` = device ID response |
 | Length | 1 byte | Payload size: 1 through 16 for set commands; 0 for clear and get device ID; 20 for the device ID response |
-| Payload | Length bytes | Command-specific ASCII string, without a NUL terminator; absent for clear and get device ID |
+| Payload | Length bytes | Command-specific data: ASCII text for callsign, frequency and device ID; binary color bytes for callsign colors; absent for clear and get device ID |
 | CRC-8 | 1 byte | CRC over Version through the last payload byte |
 
 The receiver ignores unsupported versions/commands, invalid lengths,
@@ -34,6 +34,8 @@ Strings are right-padded with spaces in their internal display buffers.
 
 - **`0x01` — set callsign:** 1-16 uppercase ASCII characters from `A-Z`,
   `0-9`, `/`, and `-`. The callsign is rendered in the centered rounded frame.
+  Every accepted callsign command resets all callsign character colors to white,
+  even if the callsign is unchanged.
 - **`0x02` — set frequency:** 1-16 ASCII characters from `A-Z`, `a-z`,
   `0-9`, `.`, `,`, `+`, `-`, `/`, and space. The frequency is rendered in blue,
   centered below the callsign frame, without a separate frame. Its font is
@@ -54,6 +56,17 @@ Strings are right-padded with spaces in their internal display buffers.
   identification request. Requests received while a response is being sent
   are ignored, not queued. The host should use a timeout and retry if needed.
   Other commands can still be received while the response is being transmitted.
+- **`0x05` — set callsign colors:** send after the callsign. The payload
+  contains one binary color byte per displayed callsign character, in order,
+  including `/` and `-`. Its length must exactly equal the current callsign
+  length (1-16); a frame received without a callsign or with a different
+  length is ignored completely. A bad CRC also leaves all colors unchanged.
+  Every byte is an RGB332 color code: bits 7-5 red, 4-2 green, 1-0 blue.
+  The components are expanded to 8 bits by repeating their bits (red/green:
+  `abcabcab`, blue: `abababab`). Examples: `FF` white, `E0` red, `1C` green,
+  `03` blue, `00` black. All 256 byte values are valid, including `A5`.
+  Initial and cleared colors are white. Updating the frequency does not alter
+  callsign colors, and this command does not change the frequency's blue color.
 
 Use the conventional decimal point and unit text directly in the payload, for
 example `144.300 MHz`. The display has glyphs for digits, letters, and common
@@ -91,6 +104,15 @@ A5 01 02 0B 31 34 34 2E 33 30 30 20 4D 68 7A 29
 ```
 
 `29` is the CRC-8 for `01 02 0B 31 34 34 2E 33 30 30 20 4D 68 7A`.
+
+After setting `SQ8MSX`, this frame gives its six characters red, green, blue,
+white, RGB332 `A5`, and black, respectively:
+
+```text
+A5 01 05 06 E0 1C 03 FF A5 00 A7
+```
+
+`A7` is the CRC-8 for `01 05 06 E0 1C 03 FF A5 00`.
 
 This frame clears both entries and returns the display to the centered-logo
 state:

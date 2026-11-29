@@ -16,6 +16,7 @@ module top(
     wire identify_request;
     wire [127:0] callsign;
     wire [4:0] callsign_length;
+    wire [127:0] callsign_colors;
     wire [127:0] frequency;
     wire [4:0] frequency_length;
 
@@ -37,6 +38,7 @@ module top(
         .identify_request(identify_request),
         .callsign(callsign),
         .callsign_length(callsign_length),
+        .callsign_colors(callsign_colors),
         .frequency(frequency),
         .frequency_length(frequency_length)
     );
@@ -73,6 +75,7 @@ module top(
         .v_sync_start(12'd725), .v_sync_end(12'd730),
         .v_sync_positive(1'b1),
         .callsign(callsign), .callsign_length(callsign_length),
+        .callsign_colors(callsign_colors),
         .frequency(frequency), .frequency_length(frequency_length),
         .hsync(hs), .vsync(vs),
         .active(active), .rgb(rgb)

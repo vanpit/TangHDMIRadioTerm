@@ -15,6 +15,7 @@ module video(
     input wire v_sync_positive,
     input wire [127:0] callsign,
     input wire [4:0] callsign_length,
+    input wire [127:0] callsign_colors,
     input wire [127:0] frequency,
     input wire [4:0] frequency_length,
     output reg hsync,
@@ -267,6 +268,16 @@ module video(
     reg font_scale_16_stage0 = 0;
     reg [127:0] callsign_stage1 = 0;
     reg [127:0] callsign_stage2 = 0;
+    reg [127:0] callsign_colors_stage0 = 0;
+    reg [127:0] callsign_colors_stage1 = 0;
+    reg [127:0] callsign_colors_stage2 = 0;
+    reg [7:0] character_color_stage = 0;
+    reg [7:0] text_color_stage = 0;
+    reg [7:0] text_color_stage2 = 0;
+    reg [7:0] text_color_stage3 = 0;
+    reg [7:0] text_color_stage4 = 0;
+    reg [7:0] text_color_stage5 = 0;
+    reg [7:0] text_color_stage6 = 0;
     reg [6:0] character_units_stage1 = 0;
     reg [2:0] character_row_units_stage1 = 0;
     reg text_bounds_stage1 = 0;
@@ -561,6 +572,16 @@ module video(
             font_scale_16_stage0 <= 0;
             callsign_stage1 <= 0;
             callsign_stage2 <= 0;
+            callsign_colors_stage0 <= 0;
+            callsign_colors_stage1 <= 0;
+            callsign_colors_stage2 <= 0;
+            character_color_stage <= 0;
+            text_color_stage <= 0;
+            text_color_stage2 <= 0;
+            text_color_stage3 <= 0;
+            text_color_stage4 <= 0;
+            text_color_stage5 <= 0;
+            text_color_stage6 <= 0;
             character_units_stage1 <= 0;
             character_row_units_stage1 <= 0;
             text_bounds_stage1 <= 0;
@@ -709,7 +730,9 @@ module video(
             hsync <= hsync_stage10;
             vsync <= vsync_stage10;
             active <= active_stage10;
-            rgb <= text_stage6 ? 24'hffffff :
+            rgb <= text_stage6 ? {text_color_stage6[7:5], text_color_stage6[7:5], text_color_stage6[7:6],
+                                  text_color_stage6[4:2], text_color_stage6[4:2], text_color_stage6[4:3],
+                                  {4{text_color_stage6[1:0]}}} :
                    frequency_stage6 ? 24'h4080ff :
                    border_stage10 ? 24'h909090 :
                    fill_stage10 ? 24'h202020 :
@@ -748,6 +771,12 @@ module video(
             text_stage5 <= text_stage4;
             frequency_stage5 <= frequency_stage4;
             text_stage6 <= text_stage5;
+            text_color_stage <= character_color_stage;
+            text_color_stage2 <= text_color_stage;
+            text_color_stage3 <= text_color_stage2;
+            text_color_stage4 <= text_color_stage3;
+            text_color_stage5 <= text_color_stage4;
+            text_color_stage6 <= text_color_stage5;
             frequency_stage6 <= frequency_stage5;
             logo_x_stage2 <= logo_x_stage;
             logo_bank_stage2 <= logo_bank_stage;
@@ -780,9 +809,11 @@ module video(
             text_relative_y_stage0 <= in_text_area ? text_relative_y : 12'd0;
             text_bounds_stage0 <= in_text_area;
             callsign_stage0 <= callsign;
+            callsign_colors_stage0 <= callsign_colors;
             callsign_length_stage0 <= callsign_length;
             font_scale_16_stage0 <= font_scale == 5'd16;
             callsign_stage1 <= callsign_stage0;
+            callsign_colors_stage1 <= callsign_colors_stage0;
             character_units_stage1 <= font_scale_16_stage0
                                           ? text_relative_x_stage0[10:4]
                                           : text_relative_x_stage0[9:3];
@@ -793,6 +824,7 @@ module video(
             callsign_length_stage1 <= callsign_length_stage0;
             callsign_length_stage2 <= callsign_length_stage1;
             callsign_stage2 <= callsign_stage1;
+            callsign_colors_stage2 <= callsign_colors_stage1;
             character_index_stage1 <= character_index_from_units;
             character_row_stage1 <= character_row_units_stage1;
             character_column_stage1 <= character_column_from_units;
@@ -800,6 +832,9 @@ module video(
             character_stage <= character_index_stage1 < 16
                 ? callsign_stage2[127 - (character_index_stage1 * 8) -: 8]
                 : 8'h20;
+            character_color_stage <= character_index_stage1 < 16
+                ? callsign_colors_stage2[127 - (character_index_stage1 * 8) -: 8]
+                : 8'hff;
             character_row_stage <= character_row_stage1;
             character_column_stage <= character_column_stage1;
             text_valid_stage <= text_valid_stage1 &&
