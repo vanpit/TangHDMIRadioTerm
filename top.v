@@ -3,6 +3,7 @@
 module top(
     input wire clk,
     input wire uart_rx,
+    output wire uart_tx,
     output wire uart_led_n,
     inout wire edid_scl,
     inout wire edid_sda,
@@ -21,6 +22,7 @@ module top(
     reg mode_valid_d = 0;
     wire [7:0] received_byte;
     wire received_valid;
+    wire identify_request;
     wire [127:0] callsign;
     wire [4:0] callsign_length;
     wire [127:0] frequency;
@@ -41,10 +43,15 @@ module top(
         .clk(clk),
         .rx_data(received_byte),
         .rx_valid(received_valid),
+        .identify_request(identify_request),
         .callsign(callsign),
         .callsign_length(callsign_length),
         .frequency(frequency),
         .frequency_length(frequency_length)
+    );
+
+    device_id_response id_response (
+        .clk(clk), .request(identify_request), .tx(uart_tx)
     );
 
     edid_reader display_edid (

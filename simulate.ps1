@@ -11,6 +11,7 @@ $simulations = @(
     @{ Top = 'uart_rx_sim'; Files = @('uart_rx_sim.v', 'uart_rx.v') },
     @{ Top = 'uart_activity_led_sim'; Files = @('uart_activity_led_sim.v', 'uart_activity_led.v') },
     @{ Top = 'callsign_protocol_sim'; Files = @('callsign_protocol_sim.v', 'callsign_protocol.v') },
+    @{ Top = 'device_id_response_sim'; Files = @('device_id_response_sim.v', 'callsign_protocol.v', 'device_id_response.v', 'uart_rx.v', 'uart_tx.v') },
     @{ Top = 'video_sim'; Files = @('video_sim.v', 'video.v') },
     @{ Top = 'edid_reader_sim'; Files = @('edid_reader_sim.v', 'edid_reader.v') }
 )

@@ -72,9 +72,9 @@ Gowin Programmer's external flash erase, program and verify operation:
 
 The programmed image is retained across power cycles.
 
-The board UART RX is FPGA pin 70 (UART COM TX from the host to the FPGA).
+The board UART RX is FPGA pin 70 and TX is pin 69 (through the onboard bridge).
 Use the serial port exposed by the board, configure 115200 baud, 8 data bits,
-no parity, 1 stop bit, and send protocol frames described in
+no parity, 1 stop bit, and exchange protocol frames described in
 [`docs/protocol.md`](docs/protocol.md).
 
 ## Simulation

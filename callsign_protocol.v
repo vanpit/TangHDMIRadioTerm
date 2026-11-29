@@ -4,6 +4,7 @@ module callsign_protocol (
     input wire clk,
     input wire [7:0] rx_data,
     input wire rx_valid,
+    output reg identify_request = 1'b0,
     output reg [127:0] callsign = {16{8'h20}},
     output reg [4:0] callsign_length = 0,
     output reg [127:0] frequency = {16{8'h20}},
@@ -20,6 +21,7 @@ module callsign_protocol (
     localparam [7:0] SET_CALLSIGN = 8'h01;
     localparam [7:0] SET_FREQUENCY = 8'h02;
     localparam [7:0] CLEAR_ENTRY = 8'h03;
+    localparam [7:0] GET_DEVICE_ID = 8'h04;
 
     reg [2:0] state = WAIT_SOF;
     reg [7:0] version = 0;
@@ -83,6 +85,7 @@ module callsign_protocol (
     endfunction
 
     always @(posedge clk) begin
+        identify_request <= 1'b0;
         if (rx_valid) begin
             case (state)
                 WAIT_SOF: begin
@@ -105,7 +108,8 @@ module callsign_protocol (
                     crc <= crc8_next(crc, rx_data);
                     payload_length <= rx_data;
                     payload_index <= 0;
-                    if (rx_data == 0 && command == CLEAR_ENTRY) begin
+                    if (rx_data == 0 &&
+                        (command == CLEAR_ENTRY || command == GET_DEVICE_ID)) begin
                         payload_valid <= 1'b1;
                         state <= READ_CRC;
                     end else if (rx_data == 0 || rx_data > 16) begin
@@ -152,6 +156,7 @@ module callsign_protocol (
                                 frequency <= {16{8'h20}};
                                 frequency_length <= 0;
                             end
+                            GET_DEVICE_ID: identify_request <= 1'b1;
                         endcase
                     end
                     state <= WAIT_SOF;

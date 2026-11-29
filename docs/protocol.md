@@ -6,6 +6,7 @@
 - Format: **8 data bits, no parity, 1 stop bit (8N1)**
 - Logic: 3.3 V TTL via the Tang Nano 20K onboard USB-UART bridge
 - Host opens the board's UART COM port; its TX signal reaches FPGA pin 70
+- FPGA TX on pin 69 reaches the host's RX through the same USB-UART bridge
 - On the connected board in this setup, the UART endpoint is **COM12**
 - Do not use the JTAG interface as the data UART
 
@@ -18,9 +19,9 @@ field:
 |---|---:|---|
 | SOF | 1 byte | `0xA5` |
 | Version | 1 byte | `0x01` |
-| Command | 1 byte | `0x01` = set callsign; `0x02` = set frequency; `0x03` = clear entries |
-| Length | 1 byte | Payload size: 1 through 16 for set commands; 0 for clear |
-| Payload | Length bytes | Command-specific ASCII string, without a NUL terminator; absent for clear |
+| Command | 1 byte | `0x01` = set callsign; `0x02` = set frequency; `0x03` = clear entries; `0x04` = get device ID; `0x84` = device ID response |
+| Length | 1 byte | Payload size: 1 through 16 for set commands; 0 for clear and get device ID; 20 for the device ID response |
+| Payload | Length bytes | Command-specific ASCII string, without a NUL terminator; absent for clear and get device ID |
 | CRC-8 | 1 byte | CRC over Version through the last payload byte |
 
 The receiver ignores unsupported versions/commands, invalid lengths,
@@ -44,6 +45,15 @@ Strings are right-padded with spaces in their internal display buffers.
   screen instead of in the top-right corner. This is four times the corner
   rendering size and preserves the logo's aspect ratio. The application starts
   in this empty state.
+- **`0x04` — get device ID:** length must be `0`. A valid request produces
+  one response with command `0x84` and the 20-byte ASCII payload
+  `TANG-HDMI-RADIO-TERM` (no NUL). This identifies this project, not an
+  individual physical board; it is not an authentication mechanism.
+  The FPGA sends no reply to invalid requests or to the other commands.
+  The host must wait for the complete response before sending another
+  identification request. Requests received while a response is being sent
+  are ignored, not queued. The host should use a timeout and retry if needed.
+  Other commands can still be received while the response is being transmitted.
 
 Use the conventional decimal point and unit text directly in the payload, for
 example `144.300 MHz`. The display has glyphs for digits, letters, and common
@@ -66,7 +76,7 @@ are included.
 This frame sets the callsign to `SQ8MSX`:
 
 ```text
-A5 01 01 06 53 51 38 4D 53 58 47
+A5 01 01 06 53 51 38 4D 53 58 1F
 ```
 
 `1F` is the CRC-8 for `01 01 06 53 51 38 4D 53 58`.
@@ -90,3 +100,19 @@ A5 01 03 00 54
 ```
 
 `54` is the CRC-8 for `01 03 00`.
+
+Request the device ID:
+
+```text
+A5 01 04 00 3F
+```
+
+The FPGA responds:
+
+```text
+A5 01 84 14 54 41 4E 47 2D 48 44 4D 49 2D 52 41 44 49 4F 2D 54 45 52 4D D0
+```
+
+The host should validate SOF, version, response command, length, CRC, and
+the exact payload before accepting the device. `3F` and `D0` are the CRCs of
+the request and response respectively.
