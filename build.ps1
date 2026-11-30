@@ -18,7 +18,7 @@ foreach ($asset in @('logo.mem', 'logo_size.vh', 'palette.mem')) {
 
 New-Item -ItemType Directory -Force build | Out-Null
 $ErrorActionPreference = 'Continue'
-& yosys -p 'read_verilog top.v video.v tmds.v uart_rx.v uart_tx.v device_id_response.v uart_activity_led.v callsign_protocol.v; synth_gowin -top top -family gw2a -json build\synth.json'
+& yosys -p 'read_verilog top.v video.v video_timing.v video_layout.v text_renderer.v box_renderer.v logo_renderer.v tmds.v uart_rx.v uart_tx.v device_id_response.v uart_activity_led.v callsign_protocol.v; synth_gowin -top top -family gw2a -json build\synth.json'
 if ($LASTEXITCODE -ne 0) { throw 'Yosys failed' }
 & nextpnr-himbaechel --json build\synth.json --write build\pnr.json --device 'GW2AR-LV18QN88C8/I7' --vopt family=GW2A-18C --vopt cst=tangnano20k.cst --freq 74.25 --seed 1
 if ($LASTEXITCODE -ne 0) { throw 'nextpnr failed' }
