@@ -4,6 +4,9 @@ This FPGA design reads a callsign frame from the board's onboard USB-UART
 bridge at 115200 baud and displays the callsign centered on the HDMI output.
 The output is fixed at 1280x720, 60 Hz (16:9); the display must support this
 mode. EDID-based mode selection is not used.
+
+![Radio station with the SQ8MSX logo displayed on an HDMI screen](assets/radio-station.jpg)
+
 The supplied logo is shown at 150x150 pixels at the top-right while a callsign
 is set; in the cleared state it is centered at 600x600 pixels, preserving its
 aspect ratio. The center and corner logos are stored separately at their
