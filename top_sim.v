@@ -24,16 +24,16 @@ module top_sim;
             @(negedge clk);
             test_x = px;
             test_y = py;
-            force dut.picture.x = test_x;
-            force dut.picture.y = test_y;
+            force dut.picture.timing.x = test_x;
+            force dut.picture.timing.y = test_y;
             repeat (16) @(posedge clk);
             #1;
             if (dut.active !== expected_active ||
                 dut.hs !== expected_hs || dut.vs !== expected_vs)
                 $fatal(1, "Incorrect 720p timing at (%0d,%0d): active=%b hs=%b vs=%b",
                        px, py, dut.active, dut.hs, dut.vs);
-            release dut.picture.x;
-            release dut.picture.y;
+            release dut.picture.timing.x;
+            release dut.picture.timing.y;
         end
     endtask
 
@@ -55,11 +55,11 @@ module top_sim;
         check_pixel(0, 729, 0, 0, 1);
         check_pixel(0, 730, 0, 0, 0);
         @(negedge clk);
-        dut.picture.x = 12'd1649;
-        dut.picture.y = 12'd749;
+        dut.picture.timing.x = 12'd1649;
+        dut.picture.timing.y = 12'd749;
         @(posedge clk);
         #1;
-        if (dut.picture.x != 0 || dut.picture.y != 0)
+        if (dut.picture.timing.x != 0 || dut.picture.timing.y != 0)
             $fatal(1, "720p frame counters did not wrap");
         $display("PASS: fixed 720p clock configuration and timing boundaries");
         $finish;

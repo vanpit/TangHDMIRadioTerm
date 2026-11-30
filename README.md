@@ -17,6 +17,35 @@ LED0 (FPGA pin 15) indicates UART reception: it lights for 100 ms after each
 valid UART byte and remains lit while bytes arrive less than 100 ms apart. It
 does not indicate whether a complete protocol frame was accepted.
 
+## Renderer architecture
+
+The HDMI renderer is split into dedicated modules composed by `video.v`:
+
+- `video_timing.v` — pixel/line counters and raw sync decoding.
+- `video_layout.v` — layout engine: computes every coordinate, size and font
+  scale in a short registered pipeline outside the per-pixel path, and commits
+  the results only during vertical blanking (or reset), so a frame never mixes
+  two layouts. Layout changes therefore take effect at the next vblank, while
+  text content and colors flow through the pixel pipeline live.
+- `text_renderer.v` — glyph renderer used for both the callsign and the
+  frequency line. Character index, glyph column and pixel phase are tracked
+  with counters that start at the registered left edge, so the per-pixel path
+  contains no division or modulo; only the addressed 8-bit character and color
+  are fetched from the 128-bit buses, which are never carried through the
+  pipeline.
+- `box_renderer.v` — the rounded callsign frame, from per-line vertical
+  decode and mirrored horizontal counters.
+- `logo_renderer.v` — the RLE logo decoder with double line buffering and the
+  palette, unchanged in operation.
+- `tmds.v` — two-stage TMDS encoder: the transition-minimized word and its
+  disparity are registered before the disparity decision, removing the
+  design's critical path. All lanes are delayed equally, so the output is
+  only shifted by one pixel clock.
+
+`video.v` carries a `PIPELINE_DELAY` parameter (default and minimum 11) that
+sets the total latency from the x/y counters to the registered
+hsync/vsync/active/rgb outputs; all branch delay lines derive from it.
+
 ## Build
 
 Install OSS CAD Suite and make it available on `PATH`, or pass its installation
