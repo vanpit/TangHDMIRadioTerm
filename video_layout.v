@@ -13,11 +13,13 @@ module video_layout(
     input wire [11:0] v_active,
     input wire [4:0] callsign_length,
     input wire [4:0] frequency_length,
+    input wire [4:0] alert_length,
     // Committed geometry. Initial values describe the cleared 1280x720 state;
     // any other mode is committed during the reset that accompanies power-up.
     output reg font_scale_16 = 0,
     output reg [4:0] text_length = 0,
     output reg [4:0] freq_length = 0,
+    output reg [4:0] alert_text_length = 0,
     output reg logo_corner = 0,
     output reg [11:0] logo_left = 12'd340,
     output reg [11:0] logo_top = 12'd60,
@@ -31,7 +33,9 @@ module video_layout(
     output reg [11:0] glyph_height = 12'd56,
     output reg [11:0] freq_left = 0,
     output reg [11:0] freq_top = 0,
-    output reg [11:0] freq_height = 12'd28
+    output reg [11:0] freq_height = 12'd28,
+    output reg [11:0] alert_left = 0,
+    output reg [11:0] alert_top = 0
 );
     localparam [11:0] LOGO_CORNER_SIZE = 12'd150;
     localparam [11:0] LOGO_CENTER_SIZE = 12'd600;
@@ -45,9 +49,11 @@ module video_layout(
     reg s1_corner = 0;
     reg [4:0] s1_text_length = 0;
     reg [4:0] s1_freq_length = 0;
+    reg [4:0] s1_alert_length = 0;
     reg [11:0] s1_box_width = 0;
     reg [11:0] s1_glyph_height = 12'd56;
     reg [11:0] s1_freq_width = 0;
+    reg [11:0] s1_alert_width = 0;
     reg [11:0] s1_freq_height = 12'd28;
     reg [11:0] s1_logo_size = LOGO_CENTER_SIZE;
 
@@ -56,11 +62,14 @@ module video_layout(
         s1_corner <= callsign_length != 0;
         s1_text_length <= callsign_length;
         s1_freq_length <= frequency_length;
+        s1_alert_length <= alert_length;
         s1_box_width <= scale16_c ? box_width_2x
                                   : callsign_length * 12'd48 + 12'd48;
         s1_glyph_height <= scale16_c ? 12'd112 : 12'd56;
         s1_freq_width <= scale16_c ? frequency_length * 12'd48
                                    : frequency_length * 12'd24;
+        s1_alert_width <= scale16_c ? alert_length * 12'd48
+                                    : alert_length * 12'd24;
         s1_freq_height <= scale16_c ? 12'd56 : 12'd28;
         s1_logo_size <= callsign_length != 0 ? LOGO_CORNER_SIZE
                                              : LOGO_CENTER_SIZE;
@@ -71,6 +80,7 @@ module video_layout(
     reg s2_corner = 0;
     reg [4:0] s2_text_length = 0;
     reg [4:0] s2_freq_length = 0;
+    reg [4:0] s2_alert_length = 0;
     reg [11:0] s2_logo_left = 12'd340;
     reg [11:0] s2_logo_top = 12'd60;
     reg [11:0] s2_logo_size = LOGO_CENTER_SIZE;
@@ -83,6 +93,8 @@ module video_layout(
     reg [11:0] s2_freq_left = 0;
     reg [11:0] s2_freq_top = 0;
     reg [11:0] s2_freq_height = 12'd28;
+    reg [11:0] s2_alert_left = 0;
+    reg [11:0] s2_alert_top = 0;
 
     wire [11:0] box_top_c = (v_active - BOX_HEIGHT) >> 1;
     wire [11:0] box_left_c = (h_active - s1_box_width) >> 1;
@@ -92,6 +104,7 @@ module video_layout(
         s2_corner <= s1_corner;
         s2_text_length <= s1_text_length;
         s2_freq_length <= s1_freq_length;
+        s2_alert_length <= s1_alert_length;
         s2_logo_size <= s1_logo_size;
         s2_logo_left <= s1_corner ? h_active - LOGO_CORNER_SIZE - 12'd16
                                   : (h_active - s1_logo_size) >> 1;
@@ -106,6 +119,8 @@ module video_layout(
         s2_freq_left <= (h_active - s1_freq_width) >> 1;
         s2_freq_top <= box_top_c + BOX_HEIGHT + (s1_freq_height >> 1);
         s2_freq_height <= s1_freq_height;
+        s2_alert_left <= (h_active - s1_alert_width) >> 1;
+        s2_alert_top <= box_top_c - s1_freq_height - (s1_freq_height >> 1);
     end
 
     // Commit during vertical blanking or reset, never inside the active frame.
@@ -114,6 +129,7 @@ module video_layout(
             font_scale_16 <= s2_scale16;
             text_length <= s2_text_length;
             freq_length <= s2_freq_length;
+            alert_text_length <= s2_alert_length;
             logo_corner <= s2_corner;
             logo_left <= s2_logo_left;
             logo_top <= s2_logo_top;
@@ -128,6 +144,8 @@ module video_layout(
             freq_left <= s2_freq_left;
             freq_top <= s2_freq_top;
             freq_height <= s2_freq_height;
+            alert_left <= s2_alert_left;
+            alert_top <= s2_alert_top;
         end
     end
 endmodule

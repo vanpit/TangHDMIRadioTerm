@@ -11,15 +11,22 @@ module callsign_protocol_sim;
     wire [127:0] frequency;
     wire [4:0] frequency_length;
     wire [23:0] frequency_color;
+    wire [127:0] alert;
+    wire [4:0] alert_length;
+    wire [23:0] alert_color;
+    wire alert_blink, alert_phase;
 
     always #5 clk = ~clk;
 
-    callsign_protocol dut (
+    callsign_protocol #(.CLK_HZ(2000)) dut (
         .clk(clk), .rx_data(rx_data), .rx_valid(rx_valid),
         .callsign(callsign), .callsign_length(callsign_length),
         .callsign_colors(callsign_colors),
         .frequency(frequency), .frequency_length(frequency_length),
-        .frequency_color(frequency_color)
+        .frequency_color(frequency_color),
+        .alert(alert), .alert_length(alert_length),
+        .alert_color(alert_color), .alert_blink(alert_blink),
+        .alert_phase(alert_phase)
     );
 
     function [7:0] crc8_next;
@@ -78,7 +85,9 @@ module callsign_protocol_sim;
         #1;
         if (callsign_length !== 0 || frequency_length !== 0 ||
             callsign !== {16{8'h20}} || frequency !== {16{8'h20}} ||
-            callsign_colors !== {16{8'hff}} || frequency_color !== 24'h4080ff)
+            callsign_colors !== {16{8'hff}} || frequency_color !== 24'h4080ff ||
+            alert !== {16{8'h20}} || alert_length !== 0 ||
+            alert_color !== 24'hff0000 || alert_blink !== 0 || alert_phase !== 1)
             $fatal(1, "Protocol did not start with empty entries");
 
         send_frame(128'h12A55600000000000000000000000000, 3, 8'h06, 0);
@@ -127,6 +136,58 @@ module callsign_protocol_sim;
             frequency_color !== 24'h12a556)
             $fatal(1, "Frequency frame was not accepted independently of the callsign");
 
+        send_frame(128'h414C4552542031000000000000000000, 7, 8'h07, 0);
+        if (alert_length !== 7 || alert[127 -: 56] !== "ALERT 1" ||
+            alert[71:0] !== {9{8'h20}} || frequency_length !== 11)
+            $fatal(1, "Alert text was not accepted independently");
+        send_frame(128'h4241443F000000000000000000000000, 4, 8'h07, 0);
+        send_frame(128'h42414400000000000000000000000000, 3, 8'h07, 1);
+        if (alert_length !== 7 || alert[127 -: 56] !== "ALERT 1")
+            $fatal(1, "Invalid alert changed the text");
+        send_frame(128'h4142434445464748494A4B4C4D4E4F50, 16, 8'h07, 0);
+        if (alert_length !== 16 || alert !== 128'h4142434445464748494A4B4C4D4E4F50)
+            $fatal(1, "Maximum-length alert was not accepted");
+        send_frame(128'h414C4552542031000000000000000000, 7, 8'h07, 0);
+        send_frame(128'h12A55601000000000000000000000000, 4, 8'h08, 0);
+        if (alert_color !== 24'h12a556 || alert_blink !== 1 || alert_phase !== 1)
+            $fatal(1, "Alert style was not accepted");
+        repeat (999) @(posedge clk);
+        #1;
+        if (alert_phase !== 1)
+            $fatal(1, "Blink visible phase was too short");
+        @(posedge clk); #1;
+        if (alert_phase !== 0)
+            $fatal(1, "Blink did not hide after half a second");
+        repeat (999) @(posedge clk);
+        #1;
+        if (alert_phase !== 0)
+            $fatal(1, "Blink hidden phase was too short");
+        @(posedge clk); #1;
+        if (alert_phase !== 1)
+            $fatal(1, "Blink did not reappear after half a second");
+        send_frame(128'hFFFFFF02000000000000000000000000, 4, 8'h08, 0);
+        send_frame(128'hFFFFFF00000000000000000000000000, 3, 8'h08, 0);
+        send_frame(128'hFFFFFF00000000000000000000000000, 4, 8'h08, 1);
+        if (alert_color !== 24'h12a556 || alert_blink !== 1)
+            $fatal(1, "Invalid alert style changed its state");
+        send_frame(0, 0, 8'h09, 1);
+        send_frame(128'h41000000000000000000000000000000, 1, 8'h09, 0);
+        if (alert_length !== 7)
+            $fatal(1, "Invalid clear alert removed the text");
+        send_frame(0, 0, 8'h09, 0);
+        if (alert_length !== 0 || alert !== {16{8'h20}} ||
+            alert_color !== 24'h12a556 || alert_blink !== 1 ||
+            callsign_length !== 6 || frequency_length !== 11)
+            $fatal(1, "Clear alert changed unrelated state or its style");
+        send_frame(128'h41000000000000000000000000000000, 1, 8'h07, 0);
+        if (alert_phase !== 1 || alert_length !== 1)
+            $fatal(1, "New alert did not start visible");
+        send_frame(128'h11223300000000000000000000000000, 4, 8'h08, 0);
+        repeat (2100) @(posedge clk);
+        #1;
+        if (alert_phase !== 1 || alert_blink !== 0 || alert_color !== 24'h112233)
+            $fatal(1, "Steady alert did not remain visible");
+
         send_frame(128'hFF000000000000000000000000000000, 3, 8'h06, 0);
         if (frequency_color !== 24'hff0000 || frequency_length !== 11 ||
             callsign_colors[127 -: 48] !== 48'hE01C03FFA500)
@@ -151,7 +212,9 @@ module callsign_protocol_sim;
         #1;
         if (callsign_length !== 0 || frequency_length !== 0 ||
             callsign !== {16{8'h20}} || frequency !== {16{8'h20}} ||
-            callsign_colors !== {16{8'hff}} || frequency_color !== 24'h4080ff)
+            callsign_colors !== {16{8'hff}} || frequency_color !== 24'h4080ff ||
+            alert_length !== 0 || alert !== {16{8'h20}} ||
+            alert_color !== 24'hff0000 || alert_blink !== 0 || alert_phase !== 1)
             $fatal(1, "Valid clear command did not clear both entries");
 
         send_frame(128'h412F2D00000000000000000000000000, 3, 8'h01, 0);

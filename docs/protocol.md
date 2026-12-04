@@ -19,15 +19,15 @@ field:
 |---|---:|---|
 | SOF | 1 byte | `0xA5` |
 | Version | 1 byte | `0x01` |
-| Command | 1 byte | `0x01` = set callsign; `0x02` = set frequency; `0x03` = clear entries; `0x04` = get device ID; `0x05` = set callsign colors; `0x06` = set frequency color; `0x84` = device ID response |
-| Length | 1 byte | 1 through 16 for callsign, frequency and callsign colors; 3 for frequency color; 0 for clear and get device ID; 20 for the device ID response |
-| Payload | Length bytes | Command-specific data: ASCII text for callsign, frequency and device ID; binary color bytes for color commands; absent for clear and get device ID |
+| Command | 1 byte | `0x01` = set callsign; `0x02` = set frequency; `0x03` = clear entries; `0x04` = get device ID; `0x05` = set callsign colors; `0x06` = set frequency color; `0x07` = set alert; `0x08` = set alert style; `0x09` = clear alert; `0x84` = device ID response |
+| Length | 1 byte | 1 through 16 for callsign, frequency, alert and callsign colors; 3 for frequency color; 4 for alert style; 0 for clear, clear alert and get device ID; 20 for the device ID response |
+| Payload | Length bytes | Command-specific data: ASCII text for callsign, frequency, alert and device ID; binary bytes for color and style commands; absent for clear, clear alert and get device ID |
 | CRC-8 | 1 byte | CRC over Version through the last payload byte |
 
 The receiver ignores unsupported versions/commands, invalid lengths,
 invalid characters, and frames with an invalid CRC. A valid update replaces
-only the value for its command; callsign and frequency can be sent separately.
-The clear command removes both values. On startup, both values are empty.
+only the value for its command; callsign, frequency and alert can be sent separately.
+The clear command removes all three values. On startup, all three values are empty.
 Strings are right-padded with spaces in their internal display buffers.
 
 ### Commands
@@ -43,7 +43,7 @@ Strings are right-padded with spaces in their internal display buffers.
   half the callsign font size (including when a long callsign uses the smaller
   fit-to-screen size).
 - **`0x03` — clear entries:** length must be `0`; no payload is sent. A valid
-  command clears both callsign and frequency. While the entries are empty,
+  command clears callsign, frequency and alert. While the callsign is empty,
   the 600x600 logo is displayed at its native size, centered on the
   screen instead of in the top-right corner. This is four times the corner
   rendering size and preserves the logo's aspect ratio. The application starts
@@ -76,6 +76,20 @@ Strings are right-padded with spaces in their internal display buffers.
   or after the frequency; setting a frequency or callsign does not reset its
   color. Clearing entries resets the frequency color to the default. This
   command does not affect the callsign or its colors.
+- **`0x07` — set alert:** 1-16 ASCII characters using the same character set
+  and glyphs as the frequency. The text is centered above the callsign frame
+  at the same font size and gap as the frequency below it. The default color
+  is red (`FF 00 00`), with blinking disabled. Updating the text preserves the
+  alert style and restarts the visible phase.
+- **`0x08` — set alert style:** exactly four binary bytes `R G B blink`.
+  The first three are RGB888; `blink` must be `00` (steady) or `01` (blinking).
+  Other values, incorrect lengths and bad CRCs leave both settings unchanged.
+  The style can be set before or after the text. When blinking, the alert
+  starts visible, then alternates 0.5 seconds visible and 0.5 seconds hidden;
+  visibility changes are applied during vertical blanking. Setting the style
+  restarts the visible phase. Clearing all entries restores the default style.
+- **`0x09` — clear alert:** length must be `0`. Clears only the alert text,
+  leaving its style, callsign, frequency and their colors unchanged.
 
 Use the conventional decimal point and unit text directly in the payload, for
 example `144.300 MHz`. The display has glyphs for digits, letters, and common
@@ -131,7 +145,15 @@ A5 01 05 06 E0 1C 03 FF A5 00 A7
 
 `A7` is the CRC-8 for `01 05 06 E0 1C 03 FF A5 00`.
 
-This frame clears both entries and returns the display to the centered-logo
+Set a blinking red alert and then clear only its text:
+
+```text
+A5 01 07 05 41 4C 45 52 54 9F
+A5 01 08 04 FF 00 00 01 C9
+A5 01 09 00 D6
+```
+
+This frame clears all entries and returns the display to the centered-logo
 state:
 
 ```text

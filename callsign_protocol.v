@@ -1,6 +1,8 @@
 `default_nettype none
 
-module callsign_protocol (
+module callsign_protocol #(
+    parameter CLK_HZ = 27000000
+) (
     input wire clk,
     input wire [7:0] rx_data,
     input wire rx_valid,
@@ -10,7 +12,12 @@ module callsign_protocol (
     output reg [127:0] callsign_colors = {16{8'hff}},
     output reg [127:0] frequency = {16{8'h20}},
     output reg [4:0] frequency_length = 0,
-    output reg [23:0] frequency_color = 24'h4080ff
+    output reg [23:0] frequency_color = 24'h4080ff,
+    output reg [127:0] alert = {16{8'h20}},
+    output reg [4:0] alert_length = 0,
+    output reg [23:0] alert_color = 24'hff0000,
+    output reg alert_blink = 1'b0,
+    output reg alert_phase = 1'b1
 );
     localparam [2:0] WAIT_SOF = 3'd0;
     localparam [2:0] READ_VERSION = 3'd1;
@@ -26,7 +33,13 @@ module callsign_protocol (
     localparam [7:0] GET_DEVICE_ID = 8'h04;
     localparam [7:0] SET_CALLSIGN_COLORS = 8'h05;
     localparam [7:0] SET_FREQUENCY_COLOR = 8'h06;
+    localparam [7:0] SET_ALERT = 8'h07;
+    localparam [7:0] SET_ALERT_STYLE = 8'h08;
+    localparam [7:0] CLEAR_ALERT = 8'h09;
+    localparam integer BLINK_CYCLES = CLK_HZ / 2;
+    localparam integer BLINK_WIDTH = (BLINK_CYCLES > 1) ? $clog2(BLINK_CYCLES) : 1;
 
+    reg [BLINK_WIDTH-1:0] blink_count = 0;
     reg [2:0] state = WAIT_SOF;
     reg [7:0] version = 0;
     reg [7:0] command = 0;
@@ -83,8 +96,10 @@ module callsign_protocol (
             case (command_code)
                 SET_CALLSIGN: is_payload_character = is_callsign_character(value);
                 SET_FREQUENCY: is_payload_character = is_frequency_character(value);
+                SET_ALERT: is_payload_character = is_frequency_character(value);
                 SET_CALLSIGN_COLORS: is_payload_character = 1'b1;
                 SET_FREQUENCY_COLOR: is_payload_character = 1'b1;
+                SET_ALERT_STYLE: is_payload_character = 1'b1;
                 default: is_payload_character = 1'b0;
             endcase
         end
@@ -92,6 +107,15 @@ module callsign_protocol (
 
     always @(posedge clk) begin
         identify_request <= 1'b0;
+        if (!alert_blink || alert_length == 0) begin
+            blink_count <= 0;
+            alert_phase <= 1'b1;
+        end else if (blink_count == BLINK_CYCLES - 1) begin
+            blink_count <= 0;
+            alert_phase <= !alert_phase;
+        end else begin
+            blink_count <= blink_count + 1'b1;
+        end
         if (rx_valid) begin
             case (state)
                 WAIT_SOF: begin
@@ -115,7 +139,8 @@ module callsign_protocol (
                     payload_length <= rx_data;
                     payload_index <= 0;
                     if (rx_data == 0 &&
-                        (command == CLEAR_ENTRY || command == GET_DEVICE_ID)) begin
+                        (command == CLEAR_ENTRY || command == GET_DEVICE_ID ||
+                         command == CLEAR_ALERT)) begin
                         payload_valid <= 1'b1;
                         state <= READ_CRC;
                     end else if (rx_data == 0 || rx_data > 16) begin
@@ -157,6 +182,16 @@ module callsign_protocol (
                                 end
                                 frequency_length <= payload_length[4:0];
                             end
+                            SET_ALERT: begin
+                                alert <= {16{8'h20}};
+                                for (i = 0; i < 16; i = i + 1) begin
+                                    if (i < payload_length)
+                                        alert[127 - (i * 8) -: 8] <= payload[i];
+                                end
+                                alert_length <= payload_length[4:0];
+                                blink_count <= 0;
+                                alert_phase <= 1'b1;
+                            end
                             SET_CALLSIGN_COLORS: begin
                                 if (payload_length == callsign_length && callsign_length != 0) begin
                                     for (i = 0; i < 16; i = i + 1) begin
@@ -169,6 +204,20 @@ module callsign_protocol (
                                 if (payload_length == 3)
                                     frequency_color <= {payload[0], payload[1], payload[2]};
                             end
+                            SET_ALERT_STYLE: begin
+                                if (payload_length == 4 && (payload[3] == 0 || payload[3] == 1)) begin
+                                    alert_color <= {payload[0], payload[1], payload[2]};
+                                    alert_blink <= payload[3][0];
+                                    blink_count <= 0;
+                                    alert_phase <= 1'b1;
+                                end
+                            end
+                            CLEAR_ALERT: begin
+                                alert <= {16{8'h20}};
+                                alert_length <= 0;
+                                blink_count <= 0;
+                                alert_phase <= 1'b1;
+                            end
                             CLEAR_ENTRY: begin
                                 callsign <= {16{8'h20}};
                                 callsign_length <= 0;
@@ -176,6 +225,12 @@ module callsign_protocol (
                                 frequency <= {16{8'h20}};
                                 frequency_length <= 0;
                                 frequency_color <= 24'h4080ff;
+                                alert <= {16{8'h20}};
+                                alert_length <= 0;
+                                alert_color <= 24'hff0000;
+                                alert_blink <= 1'b0;
+                                blink_count <= 0;
+                                alert_phase <= 1'b1;
                             end
                             GET_DEVICE_ID: identify_request <= 1'b1;
                         endcase

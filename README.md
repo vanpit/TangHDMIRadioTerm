@@ -15,6 +15,9 @@ full text fits, and automatically return to 100% for long callsigns. The
 frequency is shown below the callsign frame in blue by default (or a selected
 color) at half the callsign's font
 size, with a gap of half the frequency font's height below the frame.
+An optional alert is centered above the frame with the same font size and gap;
+its RGB color and half-second blinking can be configured independently, and
+the alert can be cleared without removing the callsign or frequency.
 
 LED0 (FPGA pin 15) indicates UART reception: it lights for 100 ms after each
 valid UART byte and remains lit while bytes arrive less than 100 ms apart. It
@@ -30,8 +33,8 @@ The HDMI renderer is split into dedicated modules composed by `video.v`:
   the results only during vertical blanking (or reset), so a frame never mixes
   two layouts. Layout changes therefore take effect at the next vblank, while
   text content and colors flow through the pixel pipeline live.
-- `text_renderer.v` — glyph renderer used for both the callsign and the
-  frequency line. Character index, glyph column and pixel phase are tracked
+- `text_renderer.v` — glyph renderer used for the callsign, frequency and
+  alert. Character index, glyph column and pixel phase are tracked
   with counters that start at the registered left edge, so the per-pixel path
   contains no division or modulo; only the addressed 8-bit character and color
   are fetched from the 128-bit buses, which are never carried through the

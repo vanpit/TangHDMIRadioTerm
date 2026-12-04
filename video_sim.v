@@ -10,6 +10,10 @@ module video_sim;
     reg [127:0] frequency = {16{8'h20}};
     reg [4:0] frequency_length = 0;
     reg [23:0] frequency_color = 24'h4080ff;
+    reg [127:0] alert = {16{8'h20}};
+    reg [4:0] alert_length = 0;
+    reg [23:0] alert_color = 24'hff0000;
+    reg alert_phase = 1;
     wire hsync, vsync, active;
     wire [23:0] rgb;
 
@@ -29,6 +33,8 @@ module video_sim;
         .callsign_colors(callsign_colors),
         .frequency(frequency), .frequency_length(frequency_length),
         .frequency_color(frequency_color),
+        .alert(alert), .alert_length(alert_length),
+        .alert_color(alert_color), .alert_phase(alert_phase),
         .hsync(hsync), .vsync(vsync), .active(active), .rgb(rgb)
     );
 
@@ -261,11 +267,54 @@ module video_sim;
             $fatal(1, "Frequency color was not aligned with the pixel pipeline");
         frequency_color = 24'h4080ff;
 
+        alert[127 -: 8] = "A";
+        alert_length = 1;
+        commit_layout;
+        if (dut.layout.alert_left != 616 || dut.layout.alert_top != 196 ||
+            dut.layout.freq_height != 56)
+            $fatal(1, "Alert geometry did not mirror the frequency");
+        sample_pixel(12'd624, 12'd196, 24'hff0000,
+                     "Alert was not rendered above the frame");
+        sample_pixel(12'd624, 12'd252, 24'h000000,
+                     "Alert entered the gap above the frame");
+        alert_color = 24'h12a556;
+        sample_pixel(12'd624, 12'd196, 24'h12a556,
+                     "Alert color was not rendered");
+        @(negedge clk);
+        dut.timing.y = 12'd196;
+        dut.timing.x = 0;
+        while (dut.timing.x != 625) @(posedge clk);
+        @(negedge clk);
+        alert_color = 24'h00ff00;
+        repeat (PIPE - 1) @(posedge clk);
+        #1;
+        if (rgb !== 24'h12a556)
+            $fatal(1, "Alert color changed before the pixel pipeline");
+        @(posedge clk);
+        #1;
+        if (rgb !== 24'h00ff00)
+            $fatal(1, "Alert color was not aligned with the pixel pipeline");
+        alert_color = 24'h12a556;
+        alert_phase = 0;
+        sample_pixel(12'd624, 12'd196, 24'h12a556,
+                     "Blink changed within the frame");
+        commit_layout;
+        sample_pixel(12'd624, 12'd196, 24'h000000,
+                     "Hidden alert was still rendered");
+        alert_phase = 1;
+        commit_layout;
+        sample_pixel(12'd624, 12'd196, 24'h12a556,
+                     "Alert did not reappear");
+
         callsign_length = 16;
         commit_layout;
         if (dut.layout.font_scale_16 || dut.layout.box_width > 1280 ||
             dut.layout.freq_height != 28)
             $fatal(1, "A long callsign was not scaled to fit the display");
+        if (dut.layout.alert_left != 628 || dut.layout.alert_top != 238)
+            $fatal(1, "Small alert geometry did not mirror the frequency");
+        sample_pixel(12'd632, 12'd238, 24'h12a556,
+                     "Small alert glyph was not rendered");
 
         callsign[7:0] = "A";
         callsign_colors[7:0] = 8'h03;
@@ -286,6 +335,7 @@ module video_sim;
 
         callsign_length = 0;
         frequency_length = 0;
+        alert_length = 0;
         commit_layout;
         if (dut.layout.logo_left != 340 || dut.layout.logo_top != 60 ||
             dut.layout.logo_size != 600 || dut.layout.logo_corner)
