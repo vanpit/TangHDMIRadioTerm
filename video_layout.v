@@ -38,7 +38,7 @@ module video_layout(
     localparam [11:0] BOX_HEIGHT = 12'd160;
 
     // Stage 1: widths and sizes (constant multiplies become shift-adds).
-    wire [11:0] box_width_2x = callsign_length * 12'd96 + 12'd32;
+    wire [11:0] box_width_2x = callsign_length * 12'd96 + 12'd48;
     wire scale16_c = callsign_length != 0 && box_width_2x <= h_active;
 
     reg s1_scale16 = 0;
@@ -57,7 +57,7 @@ module video_layout(
         s1_text_length <= callsign_length;
         s1_freq_length <= frequency_length;
         s1_box_width <= scale16_c ? box_width_2x
-                                  : callsign_length * 12'd48 + 12'd32;
+                                  : callsign_length * 12'd48 + 12'd48;
         s1_glyph_height <= scale16_c ? 12'd112 : 12'd56;
         s1_freq_width <= scale16_c ? frequency_length * 12'd48
                                    : frequency_length * 12'd24;
@@ -100,7 +100,7 @@ module video_layout(
         s2_box_left <= box_left_c;
         s2_box_top <= box_top_c;
         s2_box_width <= s1_box_width;
-        s2_text_left <= box_left_c + 12'd16;
+        s2_text_left <= box_left_c + 12'd32;
         s2_text_top <= box_top_c + ((BOX_HEIGHT - s1_glyph_height) >> 1);
         s2_glyph_height <= s1_glyph_height;
         s2_freq_left <= (h_active - s1_freq_width) >> 1;

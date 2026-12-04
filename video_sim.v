@@ -173,21 +173,26 @@ module video_sim;
         commit_layout;
         if (!dut.layout.font_scale_16)
             $fatal(1, "A six-character callsign did not use 200%% font scale");
+        if (dut.layout.box_width != 624 || dut.layout.box_left != 328 ||
+            dut.layout.text_left != 360 ||
+            dut.layout.box_left + dut.layout.box_width -
+                (dut.layout.text_left + 12'd576) != 16)
+            $fatal(1, "Callsign frame spacing was not increased on the left only");
 
-        sample_pixel(12'd368, 12'd304, 24'hffffff,
+        sample_pixel(12'd376, 12'd304, 24'hffffff,
                      "A glyph's lit pixel was not rendered");
-        sample_pixel(12'd352, 12'd304, 24'h202020,
+        sample_pixel(12'd360, 12'd304, 24'h202020,
                      "A glyph's unlit pixel was rendered");
 
         callsign[127 - 5 * 8 -: 8] = "A";
-        sample_pixel(12'd848, 12'd304, 24'hffffff,
+        sample_pixel(12'd856, 12'd304, 24'hffffff,
                      "Last callsign character was not rendered");
 
         callsign[127 - 8 -: 8] = "A";
         callsign_colors[127 -: 16] = 16'he01c;
-        sample_pixel(12'd368, 12'd304, 24'hff0000,
+        sample_pixel(12'd376, 12'd304, 24'hff0000,
                      "First callsign character was not red");
-        sample_pixel(12'd464, 12'd304, 24'h00ff00,
+        sample_pixel(12'd472, 12'd304, 24'h00ff00,
                      "Second callsign character was not green");
 
         // Scan 220 consecutive pixels and verify that the composed output
@@ -196,7 +201,7 @@ module video_sim;
         @(negedge clk);
         dut.timing.y = 12'd304;
         dut.timing.x = 0;
-        while (dut.timing.x != 352) @(posedge clk);
+        while (dut.timing.x != 360) @(posedge clk);
         for (pixel_cycle = 0; pixel_cycle < 220; pixel_cycle = pixel_cycle + 1) begin
             @(posedge clk);
             #1;
@@ -210,17 +215,17 @@ module video_sim;
         end
 
         callsign_colors[127 -: 8] = 8'ha5;
-        sample_pixel(12'd368, 12'd304, 24'hb62455,
+        sample_pixel(12'd376, 12'd304, 24'hb62455,
                      "RGB332 color expansion was incorrect");
         callsign_colors = {16{8'hff}};
-        sample_pixel(12'd944, 12'd304, 24'h000000,
+        sample_pixel(12'd960, 12'd304, 24'h000000,
                      "Text extended past the callsign");
 
-        sample_pixel(12'd336, 12'd360, 24'h909090,
+        sample_pixel(12'd328, 12'd360, 24'h909090,
                      "Gray frame border was not rendered");
         sample_pixel(12'd346, 12'd360, 24'h202020,
                      "Dark box interior was not rendered");
-        sample_pixel(12'd336, 12'd280, 24'h000000,
+        sample_pixel(12'd328, 12'd280, 24'h000000,
                      "Top-left rounded corner was not clipped");
 
         frequency = 128'h3134342E333030204D687A0000000000;
@@ -264,7 +269,7 @@ module video_sim;
 
         callsign[7:0] = "A";
         callsign_colors[7:0] = 8'h03;
-        sample_pixel(12'd984, 12'd332, 24'h0000ff,
+        sample_pixel(12'd992, 12'd332, 24'h0000ff,
                      "Last character of a long callsign was not blue");
         callsign_colors = {16{8'hff}};
 
