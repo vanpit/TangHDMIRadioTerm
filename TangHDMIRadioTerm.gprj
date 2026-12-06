@@ -1,0 +1,27 @@
+<?xml version="1" encoding="UTF-8"?>
+<!DOCTYPE gowin-fpga-project>
+<Project>
+    <Template>FPGA</Template>
+    <Version>5</Version>
+    <Device name="GW2AR-18C" pn="GW2AR-LV18QN88C8/I7">gw2ar18c-000</Device>
+    <FileList>
+        <File path="top.v" type="file.verilog" enable="1"/>
+        <File path="video.v" type="file.verilog" enable="1"/>
+        <File path="video_timing.v" type="file.verilog" enable="1"/>
+        <File path="video_layout.v" type="file.verilog" enable="1"/>
+        <File path="text_renderer.v" type="file.verilog" enable="1"/>
+        <File path="box_renderer.v" type="file.verilog" enable="1"/>
+        <File path="logo_renderer.v" type="file.verilog" enable="1"/>
+        <File path="spectrum_renderer.v" type="file.verilog" enable="1"/>
+        <File path="spectrum_buffer.v" type="file.verilog" enable="1"/>
+        <File path="spectrum_protocol.v" type="file.verilog" enable="1"/>
+        <File path="tmds.v" type="file.verilog" enable="1"/>
+        <File path="uart_rx.v" type="file.verilog" enable="1"/>
+        <File path="uart_tx.v" type="file.verilog" enable="1"/>
+        <File path="device_id_response.v" type="file.verilog" enable="1"/>
+        <File path="uart_activity_led.v" type="file.verilog" enable="1"/>
+        <File path="callsign_protocol.v" type="file.verilog" enable="1"/>
+        <File path="tangnano20k.cst" type="file.cst" enable="1"/>
+        <File path="TangHDMIRadioTerm.sdc" type="file.sdc" enable="1"/>
+    </FileList>
+</Project>

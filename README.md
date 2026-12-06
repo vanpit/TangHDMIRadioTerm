@@ -54,12 +54,15 @@ hsync/vsync/active/rgb outputs; all branch delay lines derive from it.
 
 ## Build
 
-Install OSS CAD Suite and make it available on `PATH`, or pass its installation
-directory to the script:
+Use the installed Gowin Designer V1.9.11.03 or newer and run:
 
 ```powershell
-.\build.ps1 -OssCadSuite 'C:\path\to\oss-cad-suite'
+.\build.ps1
 ```
+
+The script uses `gw_sh.exe` from
+`C:\Gowin\Gowin_V1.9.11.03_Education_x64`. A different Gowin IDE location can
+be selected with `.\build.ps1 -GowinIde 'C:\path\to\Gowin_V1.9...'`.
 
 The bitstream is written to `build\radio_callsign.fs`. The project includes
 pre-generated `logo.mem`, `logo_size.vh` and `palette.mem`; regenerate both logo
@@ -123,6 +126,24 @@ no parity, 1 stop bit, no flow control, and exchange protocol frames described i
 
 The firmware baud rate is controlled by the `UART_BAUD` parameter in `top.v`;
 set it to `115200` to build a legacy-speed image.
+
+## Spectrum test tool
+
+Install pyserial if needed, then select one independent hardware test:
+
+```powershell
+python -m pip install pyserial
+python .\tools\spectrum_test.py COM12 --test A
+python .\tools\spectrum_test.py COM12 --test B --duration 10
+python .\tools\spectrum_test.py COM12 --test C
+python .\tools\spectrum_test.py COM12 --test D --mode single
+python .\tools\spectrum_test.py COM12 --test E --mode moving --fps 30 --duration 10
+python .\tools\spectrum_test.py COM12 --test F --duration 12
+```
+
+The script uses 3000000 baud, 8N1, no flow control, prepares the required
+screen state, and reports transmitted ASCII frames and binary packet counts.
+Test definitions and protocol details are in [`docs/protocol.md`](docs/protocol.md).
 
 ## Simulation
 

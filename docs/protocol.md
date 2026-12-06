@@ -108,6 +108,103 @@ frequency punctuation.
 The SOF byte is not included in the CRC. Version, command, length, and payload
 are included.
 
+## Spectrum binary extension
+
+Spectrum support is disabled at startup. It uses the existing UART at
+3000000 baud and the existing ASCII frame format remains unchanged.
+
+### Binary framing
+
+Binary packets use `0x00` delimiters and COBS:
+
+```text
+0x00 COBS(encoded_packet) 0x00
+```
+
+An empty or extra delimiter is ignored. A zero byte starts binary mode only
+when the ASCII parser is idle; zero bytes inside an active A5 command are
+treated as payload or CRC data. The firmware returns to ASCII mode after the
+closing delimiter. An incomplete ASCII or binary frame is discarded after
+100 ms without another received byte.
+
+The packet before COBS encoding is:
+
+| Field | Size | Byte order |
+|---|---:|---|
+| Version | 1 | 0x01 |
+| Type | 1 | 0x01 for spectrum |
+| Payload length | 2 | little-endian |
+| Sequence | 2 | little-endian |
+| Payload | 1024 | amplitude 0..255 |
+| CRC16 | 2 | little-endian |
+
+The CRC is CRC-16/CCITT-FALSE (`0x1021`, initial `0xFFFF`, no reflection,
+final XOR 0) over Version through Payload. `"123456789"` yields `0x29B1`.
+Unknown versions, packet types, lengths and CRC failures are ignored.
+
+The 1024 amplitudes are in ascending frequency order. A 0 value is the lower
+edge of the graph and 255 is the upper edge.
+
+### Spectrum ASCII commands
+
+Spectrum commands use the existing A5/CRC-8 command framing. Commands are:
+
+| Command | Length | Payload |
+|---|---:|---|
+| 0x0A spectrum enable | 1 | 0 disabled, 1 enabled |
+| 0x0B frequency range | 4 | low uint16 LE, high uint16 LE |
+| 0x0C passband | 5 | enabled; left uint16 LE; right uint16 LE |
+| 0x0D notch | 5 | enabled; position uint16 LE; width/right uint16 LE |
+| 0x0E contour | 5 | enabled; position uint16 LE; width uint16 LE |
+| 0x0F filter text | 68 | four blocks: `[length][16 chars]` for WIDTH, SHIFT, NOTCH and CONTOUR |
+
+Payload lengths are exact. Invalid or out-of-range text is safely padded.
+Spectrum parameters are committed by the next vertical blanking layout
+refresh. The recommended update sequence is range, passband, notch, contour,
+filter text, then spectrum-enable command. Spectrum visibility is committed
+only in normal radio mode (a non-empty callsign); it is forced off on the
+logo screen regardless of the requested spectrum-enable state. It is disabled
+after FPGA reset until a valid `0x0A` command enables it.
+The frequency axis is currently fixed at **0–4000 Hz**; command `0x0B` is
+accepted for protocol compatibility but does not change the rendered scale.
+
+## Hardware test script
+
+The test script opens the selected COM port at fixed 3000000 baud, 8N1, with
+no flow control. Each test prepares the state it needs and can be run without
+FTX1Control. The script logs ASCII frame bytes, successful binary packet
+counts, and UART write errors.
+
+From the repository root in PowerShell, run one test at a time:
+
+```powershell
+python .\tools\spectrum_test.py COM12 --test A
+python .\tools\spectrum_test.py COM12 --test B --duration 10
+python .\tools\spectrum_test.py COM12 --test C
+python .\tools\spectrum_test.py COM12 --test D --mode single
+python .\tools\spectrum_test.py COM12 --test E --mode moving --fps 30 --duration 10
+python .\tools\spectrum_test.py COM12 --test F --duration 12
+```
+
+- **A:** Sends the existing callsign, frequency and alert ASCII commands only.
+- **B:** Shows the normal radio screen and repeatedly toggles spectrum
+  visibility; sends no binary packets. When enabled with no spectrum packet,
+  the graph background/grid, frequency scale and filter labels should be
+  visible.
+- **C:** Sends passband, NOTCH, CONTOUR and filter text settings over ASCII
+  only, then leaves the normal screen and spectrum section enabled.
+- **D:** Configures the normal screen and sends exactly one valid binary
+  spectrum packet.
+- **E:** Streams animated frames (30 FPS by default) and updates frequency
+  and alert text about once per second. `--fps` and `--duration` can change
+  the stream rate and run time.
+- **F:** Checks normal/logo modes with spectrum requested on and off. No
+  spectrum section should appear on either logo phase.
+
+`--mode` chooses a distinctive payload shape (`single`, `peaks`, `moving`,
+`ssb`, `notch`, or `zero`) for tests D and E. These commands exercise the
+UART path; visual correctness still requires checking the physical display.
+
 ## Example
 
 This frame sets the callsign to `SQ8MSX`:

@@ -1,0 +1,458 @@
+`timescale 1ns/1ps
+`default_nettype none
+
+module spectrum_sim;
+    reg clk = 0;
+    always #5 clk = ~clk;
+
+    reg [7:0] rx_data = 0;
+    reg rx_valid = 0;
+    reg packet_ack_toggle = 0;
+    reg [0:0] read_bank = 0;
+    reg config_ack_toggle = 0;
+    wire packet_ready_toggle;
+    wire packet_pending;
+    wire [0:0] write_bank;
+    wire [0:0] frame_write_bank;
+    wire config_toggle;
+    wire write_en;
+    wire [10:0] write_addr;
+    wire [7:0] write_data;
+    wire spectrum_enable;
+    wire [15:0] range_low, range_high;
+    wire passband_enable, notch_enable, contour_enable;
+    wire [9:0] passband_left, passband_right;
+    wire [9:0] notch_position, notch_left, notch_right;
+    wire [9:0] contour_position, contour_width;
+    wire [127:0] width_text, shift_text, notch_text, contour_text;
+    wire [4:0] width_length, shift_length, notch_text_length, contour_text_length;
+    wire fresh_frame;
+    reg [10:0] buffer_read_addr = 0;
+    wire [7:0] buffer_read_data;
+
+    spectrum_protocol #(.CLK_HZ(1000)) protocol (
+        .clk(clk), .rx_data(rx_data), .rx_valid(rx_valid),
+        .packet_ack_toggle(packet_ack_toggle),
+        .read_bank(read_bank), .config_ack_toggle(config_ack_toggle),
+        .packet_ready_toggle(packet_ready_toggle), .packet_pending(packet_pending),
+        .write_bank(write_bank), .frame_write_bank(frame_write_bank),
+        .config_toggle(config_toggle),
+        .write_en(write_en), .write_addr(write_addr), .write_data(write_data),
+        .spectrum_enable(spectrum_enable),
+        .range_low(range_low), .range_high(range_high),
+        .passband_enable(passband_enable),
+        .passband_left(passband_left), .passband_right(passband_right),
+        .notch_enable(notch_enable), .notch_position(notch_position),
+        .notch_left(notch_left), .notch_right(notch_right),
+        .contour_enable(contour_enable), .contour_position(contour_position),
+        .contour_width(contour_width),
+        .width_text(width_text), .width_length(width_length),
+        .shift_text(shift_text), .shift_length(shift_length),
+        .notch_text(notch_text), .notch_text_length(notch_text_length),
+        .contour_text(contour_text), .contour_text_length(contour_text_length),
+        .fresh_frame(fresh_frame)
+    );
+
+    spectrum_buffer spectrum_bram (
+        .write_clk(clk), .write_en(write_en), .write_bank(frame_write_bank),
+        .write_addr(write_addr), .write_data(write_data),
+        .read_clk(clk), .read_bank(read_bank),
+        .read_addr(buffer_read_addr), .read_data(buffer_read_data)
+    );
+
+    reg renderer_reset = 1;
+    reg [11:0] x_next = 0;
+    reg [11:0] y = 584;
+    reg [7:0] renderer_amplitude_override = 0;
+    reg renderer_use_override = 0;
+    wire [7:0] renderer_amplitude;
+    reg [0:0] renderer_read_bank = 0;
+    wire [10:0] renderer_read_addr;
+    wire renderer_pixel_on;
+    wire [23:0] renderer_rgb;
+    wire [7:0] renderer_bram_data;
+
+    spectrum_buffer renderer_bram (
+        .write_clk(clk), .write_en(1'b0), .write_bank(1'b0),
+        .write_addr(11'b0), .write_data(8'b0),
+        .read_clk(clk), .read_bank(renderer_read_bank),
+        .read_addr(renderer_read_addr), .read_data(renderer_bram_data)
+    );
+
+    assign renderer_amplitude = renderer_use_override
+        ? renderer_amplitude_override : renderer_bram_data;
+
+    spectrum_renderer renderer (
+        .clk(clk), .reset(renderer_reset),
+        .x_next(x_next), .y(y),
+        .spectrum_left(12'd64), .spectrum_top(12'd584),
+        .spectrum_height(12'd72), .spectrum_right(12'd1216),
+        .grid_x0(12'd64), .grid_x05(12'd208), .grid_x1(12'd352),
+        .grid_x15(12'd496), .grid_x2(12'd640), .grid_x25(12'd784),
+        .grid_x3(12'd928), .grid_x35(12'd1072), .grid_x4(12'd1215),
+        .grid_y0(12'd584), .grid_y1(12'd602), .grid_y2(12'd620),
+        .grid_y3(12'd638), .grid_y4(12'd655),
+        .spectrum_enable(1'b1),
+        .spectrum_passband_enable(1'b0),
+        .passband_x_left(12'd64), .passband_x_right(12'd1216),
+        .spectrum_notch_enable(1'b0),
+        .notch_x(12'd640), .notch_x_left(12'd634), .notch_x_right(12'd646),
+        .spectrum_contour_enable(1'b0),
+        .contour_x_left(12'd608), .contour_x_right(12'd672),
+        .amplitude(renderer_amplitude), .fresh_frame(1'b1),
+        .read_addr(renderer_read_addr),
+        .pixel_on(renderer_pixel_on), .rgb(renderer_rgb)
+    );
+
+    reg [7:0] raw_data [0:1031];
+    reg [7:0] encoded_data [0:1036];
+    integer encoded_length;
+    integer i;
+    integer code_index;
+    integer out_index;
+    integer code_value;
+    integer pixel_index;
+    integer sample_index;
+    integer current_address;
+    integer target_offset;
+    integer expected_line;
+    integer previous_line;
+    integer amplitude_value;
+    integer seen [0:1023];
+    integer active_bank;
+    reg [0:0] committed_bank;
+    reg [0:0] ready_before_bad_frame;
+    reg [15:0] test_crc;
+    reg [7:0] expected_byte;
+
+    function [15:0] crc16_byte;
+        input [15:0] crc;
+        input [7:0] value;
+        reg [15:0] work;
+        integer bit_number;
+        begin
+            work = crc ^ ({8'h00, value} << 8);
+            for (bit_number = 0; bit_number < 8; bit_number = bit_number + 1)
+                work = work[15] ? ((work << 1) ^ 16'h1021) : (work << 1);
+            crc16_byte = work;
+        end
+    endfunction
+
+    function [7:0] expected_sample;
+        input integer pattern;
+        input integer index;
+        begin
+            case (pattern)
+                0: expected_sample = (index * 255) / 1023;
+                1: begin
+                    case (index)
+                        256: expected_sample = 255;
+                        512: expected_sample = 192;
+                        768: expected_sample = 128;
+                        default: expected_sample = 0;
+                    endcase
+                end
+                2: expected_sample = 255;
+                default: expected_sample = 0;
+            endcase
+        end
+    endfunction
+
+    task send_byte;
+        input [7:0] value;
+        begin
+            @(negedge clk);
+            rx_data = value;
+            rx_valid = 1;
+            @(posedge clk);
+            #1;
+            @(negedge clk);
+            rx_valid = 0;
+        end
+    endtask
+
+    task prepare_packet;
+        input integer pattern;
+        input integer sequence_number;
+        input integer corrupt_crc;
+        integer byte_index;
+        begin
+            raw_data[0] = 8'h01;
+            raw_data[1] = 8'h01;
+            raw_data[2] = 8'h00;
+            raw_data[3] = 8'h04;
+            raw_data[4] = sequence_number[7:0];
+            raw_data[5] = sequence_number[15:8];
+            for (byte_index = 0; byte_index < 1024; byte_index = byte_index + 1)
+                raw_data[6 + byte_index] = expected_sample(pattern, byte_index);
+
+            test_crc = 16'hffff;
+            for (byte_index = 0; byte_index < 1030; byte_index = byte_index + 1)
+                test_crc = crc16_byte(test_crc, raw_data[byte_index]);
+            raw_data[1030] = test_crc[7:0];
+            raw_data[1031] = test_crc[15:8] ^ (corrupt_crc ? 8'h01 : 8'h00);
+
+            code_index = 0;
+            out_index = 1;
+            code_value = 1;
+            encoded_data[0] = 0;
+            for (byte_index = 0; byte_index < 1032; byte_index = byte_index + 1) begin
+                if (raw_data[byte_index] == 0) begin
+                    encoded_data[code_index] = code_value[7:0];
+                    code_index = out_index;
+                    out_index = out_index + 1;
+                    code_value = 1;
+                end else begin
+                    encoded_data[out_index] = raw_data[byte_index];
+                    out_index = out_index + 1;
+                    code_value = code_value + 1;
+                    if (code_value == 255) begin
+                        encoded_data[code_index] = 8'hff;
+                        code_index = out_index;
+                        out_index = out_index + 1;
+                        code_value = 1;
+                    end
+                end
+            end
+            encoded_data[code_index] = code_value[7:0];
+            encoded_length = out_index;
+        end
+    endtask
+
+    task send_prepared_packet;
+        integer byte_index;
+        begin
+            send_byte(0);
+            for (byte_index = 0; byte_index < encoded_length; byte_index = byte_index + 1)
+                send_byte(encoded_data[byte_index]);
+            send_byte(0);
+        end
+    endtask
+
+    task await_packet;
+        integer wait_cycles;
+        begin
+            wait_cycles = 0;
+            while (!packet_pending && wait_cycles < 100) begin
+                @(posedge clk);
+                wait_cycles = wait_cycles + 1;
+            end
+            if (!packet_pending)
+                $fatal(1, "Timed out waiting for a valid spectrum packet");
+        end
+    endtask
+
+    task acknowledge_packet;
+        input [0:0] bank;
+        begin
+            @(negedge clk);
+            read_bank = bank;
+            packet_ack_toggle = packet_ready_toggle;
+            repeat (8) @(posedge clk);
+            #1;
+            if (packet_pending)
+                $fatal(1, "Packet pending did not clear after the synchronized ACK");
+        end
+    endtask
+
+    task verify_active_buffer;
+        input integer pattern;
+        integer address;
+        begin
+            for (address = 0; address < 1024; address = address + 1) begin
+                @(negedge clk);
+                buffer_read_addr = address;
+                @(posedge clk);
+                #1;
+                expected_byte = expected_sample(pattern, address);
+                if (buffer_read_data !== expected_byte)
+                    $fatal(1, "BRAM sample %0d was %0d; expected %0d",
+                           address, buffer_read_data, expected_byte);
+            end
+        end
+    endtask
+
+    task reset_renderer;
+        begin
+            @(negedge clk);
+            renderer_reset = 1;
+            repeat (2) @(posedge clk);
+            @(negedge clk);
+            renderer_reset = 0;
+        end
+    endtask
+
+    task check_waveform_peak;
+        input integer index;
+        input integer amplitude;
+        integer offset;
+        integer scan;
+        integer line_y;
+        integer hit;
+        begin
+            offset = (index * 9 + 7) / 8;
+            line_y = 655 - ((amplitude * 72) >> 8);
+            y = line_y;
+            x_next = 0;
+            renderer_use_override = 0;
+            reset_renderer;
+            hit = 0;
+            for (scan = 0; scan < 1152; scan = scan + 1) begin
+                @(negedge clk);
+                x_next = 64 + scan;
+                @(posedge clk);
+                #1;
+                if (scan == offset + 2) begin
+                    if (renderer_rgb !== 24'h8FDFFF)
+                        $fatal(1, "Peak at sample %0d (amp %0d) was not rendered at x=%0d y=%0d: %h",
+                               index, amplitude, 64 + offset, line_y, renderer_rgb);
+                    hit = 1;
+                end
+            end
+            if (!hit)
+                $fatal(1, "Peak sample %0d was outside the graph scan", index);
+        end
+    endtask
+
+    initial begin
+        repeat (4) @(posedge clk);
+        for (i = 0; i < 1024; i = i + 1)
+            seen[i] = 0;
+        repeat (4) @(posedge clk);
+
+        prepare_packet(0, 1, 0);
+        send_prepared_packet;
+        await_packet;
+        committed_bank = frame_write_bank;
+        acknowledge_packet(committed_bank);
+        if (read_bank !== 1'b1 || write_bank !== 1'b0)
+            $fatal(1, "Ping-pong bank roles did not advance after the first commit");
+        verify_active_buffer(0);
+
+        prepare_packet(1, 2, 0);
+        send_prepared_packet;
+        await_packet;
+        committed_bank = frame_write_bank;
+
+        // Start another valid frame while the previous commit is awaiting ACK.
+        // Its rejection decision must remain latched even when the ACK arrives.
+        prepare_packet(2, 3, 0);
+        send_byte(0);
+        send_byte(encoded_data[0]);
+        if (protocol.frame_accept)
+            $fatal(1, "A second frame was accepted while a prior buffer was pending");
+        ready_before_bad_frame = packet_ready_toggle;
+        acknowledge_packet(committed_bank);
+        for (i = 1; i < encoded_length; i = i + 1)
+            send_byte(encoded_data[i]);
+        send_byte(0);
+        repeat (8) @(posedge clk);
+        if (packet_ready_toggle !== ready_before_bad_frame)
+            $fatal(1, "ACK during an in-flight rejected frame caused an incomplete commit");
+        verify_active_buffer(1);
+
+        prepare_packet(1, 4, 0);
+        send_prepared_packet;
+        await_packet;
+        committed_bank = frame_write_bank;
+        acknowledge_packet(committed_bank);
+        verify_active_buffer(1);
+
+        prepare_packet(2, 5, 0);
+        send_prepared_packet;
+        await_packet;
+        committed_bank = frame_write_bank;
+        acknowledge_packet(committed_bank);
+        verify_active_buffer(2);
+
+        prepare_packet(3, 6, 0);
+        send_prepared_packet;
+        await_packet;
+        committed_bank = frame_write_bank;
+        acknowledge_packet(committed_bank);
+        verify_active_buffer(3);
+
+        // CRC failures and incomplete final COBS blocks must not commit.
+        ready_before_bad_frame = packet_ready_toggle;
+        prepare_packet(2, 7, 1);
+        send_prepared_packet;
+        repeat (4) @(posedge clk);
+        if (packet_pending || packet_ready_toggle !== ready_before_bad_frame)
+            $fatal(1, "Bad CRC packet was committed");
+
+        send_byte(0);
+        send_byte(8'd5);
+        send_byte(8'd1);
+        send_byte(8'd2);
+        send_byte(8'd3);
+        send_byte(0);
+        if (packet_pending || packet_ready_toggle !== ready_before_bad_frame)
+            $fatal(1, "Incomplete COBS block was committed");
+
+        // A delimiter without a COBS body must also time out back to ASCII.
+        send_byte(0);
+        repeat (110) @(posedge clk);
+        #1;
+        if (protocol.binary_mode)
+            $fatal(1, "A lone start delimiter did not time out");
+
+        // Exercise the fixed 1152-pixel to 1024-sample mapping.
+        renderer_use_override = 1;
+        previous_line = 655;
+        for (amplitude_value = 0; amplitude_value < 256; amplitude_value = amplitude_value + 1) begin
+            renderer_amplitude_override = amplitude_value;
+            expected_line = 655 - ((amplitude_value * 72) >> 8);
+            if (expected_line > previous_line)
+                $fatal(1, "Amplitude mapping was not monotonic at %0d", amplitude_value);
+            y = expected_line;
+            x_next = 64;
+            reset_renderer;
+            repeat (5) @(posedge clk);
+            #1;
+            if (renderer_rgb !== 24'h8FDFFF)
+                $fatal(1, "Amplitude %0d did not cover expected graph row %0d",
+                       amplitude_value, expected_line);
+            previous_line = expected_line;
+        end
+        if (previous_line != 584)
+            $fatal(1, "Full-scale amplitude did not reach the top graph row");
+
+        // Verify every address and ensure the sequence is ordered and complete.
+        renderer_use_override = 0;
+        reset_renderer;
+        for (pixel_index = 0; pixel_index < 1152; pixel_index = pixel_index + 1) begin
+            @(negedge clk);
+            x_next = 64 + pixel_index;
+            #1;
+            current_address = renderer_read_addr;
+            expected_line = (pixel_index * 1024) / 1152;
+            if (current_address != expected_line)
+                $fatal(1, "Pixel %0d requested sample %0d; expected %0d",
+                       pixel_index, current_address, expected_line);
+            seen[current_address] = seen[current_address] + 1;
+            @(posedge clk);
+        end
+        for (sample_index = 0; sample_index < 1024; sample_index = sample_index + 1)
+            if (seen[sample_index] == 0)
+                $fatal(1, "Spectrum sample %0d was never read", sample_index);
+
+        // Three distinct peaks, full-scale and zero-amplitude frames.
+        for (i = 0; i < 1024; i = i + 1)
+            renderer_bram.memory[i] = expected_sample(1, i);
+        check_waveform_peak(256, 255);
+        check_waveform_peak(512, 192);
+        check_waveform_peak(768, 128);
+
+        for (i = 0; i < 1024; i = i + 1)
+            renderer_bram.memory[i] = 255;
+        check_waveform_peak(0, 255);
+        for (i = 0; i < 1024; i = i + 1)
+            renderer_bram.memory[i] = 0;
+        check_waveform_peak(0, 0);
+
+        $display("PASS: BRAM, 1024-sample scan, amplitude scaling, peaks, COBS integrity, bank ACK, timeout");
+        $finish;
+    end
+endmodule
+
+`default_nettype wire

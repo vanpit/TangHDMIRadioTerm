@@ -14,6 +14,18 @@ module video_layout(
     input wire [4:0] callsign_length,
     input wire [4:0] frequency_length,
     input wire [4:0] alert_length,
+    input wire spectrum_enable,
+    input wire normal_display_enable,
+    input wire passband_enable,
+    input wire [9:0] passband_left,
+    input wire [9:0] passband_right,
+    input wire notch_enable,
+    input wire [9:0] notch_position,
+    input wire [9:0] notch_left,
+    input wire [9:0] notch_right,
+    input wire contour_enable,
+    input wire [9:0] contour_position,
+    input wire [9:0] contour_width,
     // Committed geometry. Initial values describe the cleared 1280x720 state;
     // any other mode is committed during the reset that accompanies power-up.
     output reg font_scale_16 = 0,
@@ -35,11 +47,88 @@ module video_layout(
     output reg [11:0] freq_top = 0,
     output reg [11:0] freq_height = 12'd28,
     output reg [11:0] alert_left = 0,
-    output reg [11:0] alert_top = 0
+    output reg [11:0] alert_top = 0,
+    output reg spectrum_display_enable = 0,
+    output reg [11:0] spectrum_left = 12'd64,
+    output reg [11:0] spectrum_top = 12'd584,
+    output reg [11:0] spectrum_height = 12'd72,
+    output reg [11:0] spectrum_right = 12'd1216,
+    output reg [11:0] spectrum_scale_top = 12'd656,
+    output reg [11:0] spectrum_filter_top = 12'd684,
+    output reg [11:0] scale_x0 = 12'd64,
+    output reg [11:0] scale_x05 = 12'd208,
+    output reg [11:0] scale_x1 = 12'd352,
+    output reg [11:0] scale_x15 = 12'd496,
+    output reg [11:0] scale_x2 = 12'd640,
+    output reg [11:0] scale_x25 = 12'd784,
+    output reg [11:0] scale_x3 = 12'd928,
+    output reg [11:0] scale_x35 = 12'd1072,
+    output reg [11:0] scale_x4 = 12'd1204,
+    output reg [11:0] grid_x0 = 12'd64,
+    output reg [11:0] grid_x05 = 12'd208,
+    output reg [11:0] grid_x1 = 12'd352,
+    output reg [11:0] grid_x15 = 12'd496,
+    output reg [11:0] grid_x2 = 12'd640,
+    output reg [11:0] grid_x25 = 12'd784,
+    output reg [11:0] grid_x3 = 12'd928,
+    output reg [11:0] grid_x35 = 12'd1072,
+    output reg [11:0] grid_x4 = 12'd1215,
+    output reg [11:0] grid_y0 = 12'd584,
+    output reg [11:0] grid_y1 = 12'd602,
+    output reg [11:0] grid_y2 = 12'd620,
+    output reg [11:0] grid_y3 = 12'd638,
+    output reg [11:0] grid_y4 = 12'd655,
+    output reg [11:0] width_label_x = 12'd64,
+    output reg [11:0] width_value_x = 12'd128,
+    output reg [11:0] shift_label_x = 12'd352,
+    output reg [11:0] shift_value_x = 12'd416,
+    output reg [11:0] notch_label_x = 12'd640,
+    output reg [11:0] notch_value_x = 12'd704,
+    output reg [11:0] contour_label_x = 12'd928,
+    output reg [11:0] contour_value_x = 12'd1016,
+    output reg [11:0] separator_x0 = 12'd336,
+    output reg [11:0] separator_x1 = 12'd624,
+    output reg [11:0] separator_x2 = 12'd912,
+    output reg spectrum_passband_enable = 0,
+    output reg [11:0] passband_x_left = 12'd64,
+    output reg [11:0] passband_x_right = 12'd1216,
+    output reg spectrum_notch_enable = 0,
+    output reg [11:0] notch_x = 12'd640,
+    output reg [11:0] notch_x_left = 12'd634,
+    output reg [11:0] notch_x_right = 12'd646,
+    output reg spectrum_contour_enable = 0,
+    output reg [11:0] contour_x = 12'd640,
+    output reg [11:0] contour_x_left = 12'd608,
+    output reg [11:0] contour_x_right = 12'd672
 );
     localparam [11:0] LOGO_CORNER_SIZE = 12'd150;
     localparam [11:0] LOGO_CENTER_SIZE = 12'd600;
     localparam [11:0] BOX_HEIGHT = 12'd160;
+
+    function [11:0] spectrum_x_from_index;
+        input [10:0] index;
+        reg [13:0] scaled_index;
+        reg [11:0] x_value;
+        begin
+            scaled_index = index * 14'd9;
+            x_value = 12'd64 + (scaled_index >> 3);
+            if (x_value < 12'd64)
+                spectrum_x_from_index = 12'd64;
+            else if (x_value > 12'd1216)
+                spectrum_x_from_index = 12'd1216;
+            else
+                spectrum_x_from_index = x_value;
+        end
+    endfunction
+
+    wire [10:0] contour_low_index =
+        contour_position > contour_width
+            ? {1'b0, contour_position} - {1'b0, contour_width}
+            : 11'd0;
+    wire [10:0] contour_high_sum =
+        {1'b0, contour_position} + {1'b0, contour_width};
+    wire [10:0] contour_high_index =
+        contour_high_sum > 11'd1024 ? 11'd1024 : contour_high_sum;
 
     // Stage 1: widths and sizes (constant multiplies become shift-adds).
     wire [11:0] box_width_2x = callsign_length * 12'd96 + 12'd48;
@@ -146,6 +235,58 @@ module video_layout(
             freq_height <= s2_freq_height;
             alert_left <= s2_alert_left;
             alert_top <= s2_alert_top;
+            spectrum_display_enable <= spectrum_enable && normal_display_enable;
+            spectrum_left <= 12'd64;
+            spectrum_top <= 12'd584;
+            spectrum_height <= 12'd72;
+            spectrum_right <= 12'd1216;
+            spectrum_scale_top <= 12'd656;
+            spectrum_filter_top <= 12'd684;
+            scale_x0 <= 12'd64;
+            scale_x05 <= 12'd208;
+            scale_x1 <= 12'd352;
+            scale_x15 <= 12'd496;
+            scale_x2 <= 12'd640;
+            scale_x25 <= 12'd784;
+            scale_x3 <= 12'd928;
+            scale_x35 <= 12'd1072;
+            scale_x4 <= 12'd1204;
+            grid_x0 <= 12'd64;
+            grid_x05 <= 12'd208;
+            grid_x1 <= 12'd352;
+            grid_x15 <= 12'd496;
+            grid_x2 <= 12'd640;
+            grid_x25 <= 12'd784;
+            grid_x3 <= 12'd928;
+            grid_x35 <= 12'd1072;
+            grid_x4 <= 12'd1215;
+            grid_y0 <= 12'd584;
+            grid_y1 <= 12'd602;
+            grid_y2 <= 12'd620;
+            grid_y3 <= 12'd638;
+            grid_y4 <= 12'd655;
+            width_label_x <= 12'd64;
+            width_value_x <= 12'd128;
+            shift_label_x <= 12'd352;
+            shift_value_x <= 12'd416;
+            notch_label_x <= 12'd640;
+            notch_value_x <= 12'd704;
+            contour_label_x <= 12'd928;
+            contour_value_x <= 12'd1016;
+            separator_x0 <= 12'd336;
+            separator_x1 <= 12'd624;
+            separator_x2 <= 12'd912;
+            spectrum_passband_enable <= passband_enable;
+            passband_x_left <= spectrum_x_from_index({1'b0, passband_left});
+            passband_x_right <= spectrum_x_from_index({1'b0, passband_right});
+            spectrum_notch_enable <= notch_enable;
+            notch_x <= spectrum_x_from_index({1'b0, notch_position});
+            notch_x_left <= spectrum_x_from_index({1'b0, notch_left});
+            notch_x_right <= spectrum_x_from_index({1'b0, notch_right});
+            spectrum_contour_enable <= contour_enable;
+            contour_x <= spectrum_x_from_index({1'b0, contour_position});
+            contour_x_left <= spectrum_x_from_index(contour_low_index);
+            contour_x_right <= spectrum_x_from_index(contour_high_index);
         end
     end
 endmodule

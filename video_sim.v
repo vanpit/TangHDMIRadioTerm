@@ -14,6 +14,29 @@ module video_sim;
     reg [4:0] alert_length = 0;
     reg [23:0] alert_color = 24'hff0000;
     reg alert_phase = 1;
+    reg packet_ready_toggle = 0;
+    wire packet_ack_toggle;
+    wire spectrum_read_bank;
+    reg spectrum_config_toggle = 0;
+    wire spectrum_config_ack_toggle;
+    reg spectrum_enable = 0;
+    reg passband_enable = 0;
+    reg [9:0] passband_left = 0, passband_right = 1023;
+    reg notch_enable = 0;
+    reg [9:0] notch_position = 512, notch_left = 508, notch_right = 516;
+    reg contour_enable = 0;
+    reg [9:0] contour_position = 512, contour_width = 64;
+    reg [127:0] width_text = {16{8'h20}};
+    reg [4:0] width_length = 0;
+    reg [127:0] shift_text = {16{8'h20}};
+    reg [4:0] shift_length = 0;
+    reg [127:0] notch_text = {16{8'h20}};
+    reg [4:0] notch_text_length = 0;
+    reg [127:0] contour_text = {16{8'h20}};
+    reg [4:0] contour_text_length = 0;
+    wire [10:0] spectrum_read_addr;
+    reg [7:0] spectrum_amplitude = 0;
+    reg spectrum_fresh_frame = 0;
     wire hsync, vsync, active;
     wire [23:0] rgb;
 
@@ -35,6 +58,25 @@ module video_sim;
         .frequency_color(frequency_color),
         .alert(alert), .alert_length(alert_length),
         .alert_color(alert_color), .alert_phase(alert_phase),
+        .packet_ready_toggle(packet_ready_toggle),
+        .packet_ack_toggle(packet_ack_toggle),
+        .spectrum_read_bank(spectrum_read_bank),
+        .spectrum_config_toggle(spectrum_config_toggle),
+        .spectrum_config_ack_toggle(spectrum_config_ack_toggle),
+        .spectrum_enable(spectrum_enable),
+        .passband_enable(passband_enable),
+        .passband_left(passband_left), .passband_right(passband_right),
+        .notch_enable(notch_enable),
+        .notch_position(notch_position), .notch_left(notch_left), .notch_right(notch_right),
+        .contour_enable(contour_enable),
+        .contour_position(contour_position), .contour_width(contour_width),
+        .width_text(width_text), .width_length(width_length),
+        .shift_text(shift_text), .shift_length(shift_length),
+        .notch_text(notch_text), .notch_text_length(notch_text_length),
+        .contour_text(contour_text), .contour_text_length(contour_text_length),
+        .spectrum_read_addr(spectrum_read_addr),
+        .spectrum_amplitude(spectrum_amplitude),
+        .spectrum_fresh_frame(spectrum_fresh_frame),
         .hsync(hsync), .vsync(vsync), .active(active), .rgb(rgb)
     );
 
@@ -53,7 +95,7 @@ module video_sim;
             @(negedge clk);
             force dut.timing.y = 12'd720;
             force dut.timing.x = 12'd0;
-            repeat (4) @(posedge clk);
+            repeat (8) @(posedge clk);
             release dut.timing.y;
             release dut.timing.x;
             @(negedge clk);
@@ -336,10 +378,71 @@ module video_sim;
         callsign_length = 0;
         frequency_length = 0;
         alert_length = 0;
+        spectrum_enable = 1;
+        passband_enable = 1;
+        passband_left = 512;
+        passband_right = 1023;
+        notch_enable = 1;
+        notch_position = 512;
+        notch_left = 512;
+        notch_right = 1023;
+        contour_enable = 1;
+        contour_position = 5;
+        contour_width = 64;
+        width_text = 128'h332E30206B487A202020202020202020;
+        width_length = 7;
+        spectrum_config_toggle = 1;
         commit_layout;
         if (dut.layout.logo_left != 340 || dut.layout.logo_top != 60 ||
             dut.layout.logo_size != 600 || dut.layout.logo_corner)
             $fatal(1, "Enlarged logo was not centered when entries were cleared");
+        if (dut.layout.spectrum_display_enable)
+            $fatal(1, "Spectrum section was enabled on the logo screen");
+        if (dut.layout.passband_x_left != 640 ||
+            dut.layout.passband_x_right != 1214 ||
+            dut.layout.notch_x != 640 ||
+            dut.layout.contour_x_left != 64 ||
+            dut.layout.contour_x_right != 141)
+            $fatal(1, "Filter marker scaling or contour clamping was incorrect");
+        sample_pixel(12'd64, 12'd684, 24'h000000,
+                     "Filter text was visible on the logo screen");
+        sample_pixel(12'd80, 12'd600, 24'h000000,
+                     "Spectrum graph was visible on the logo screen");
+
+        callsign_length = 6;
+        commit_layout;
+        if (!dut.layout.spectrum_display_enable)
+            $fatal(1, "Spectrum section did not enable on the normal screen");
+        sample_pixel(12'd64, 12'd684, 24'h7FAFC8,
+                     "Filter label was not rendered on the normal screen");
+        sample_pixel(12'd640, 12'd600, 24'hFF3030,
+                     "Notch center was not rendered at its mapped position");
+        sample_pixel(12'd700, 12'd600, 24'h123A32,
+                     "Passband fill was not rendered at its mapped position");
+        sample_pixel(12'd1214, 12'd600, 24'hFF3030,
+                     "Notch right edge was not rendered at its mapped position");
+        sample_pixel(12'd1215, 12'd600, 24'h14212C,
+                     "Right graph boundary gridline was not rendered");
+
+        @(negedge clk);
+        dut.timing.x = 12'd10;
+        dut.timing.y = 12'd100;
+        notch_position = 256;
+        notch_text = 128'h4E000000000000000000000000000000;
+        notch_text_length = 1;
+        spectrum_config_toggle = 0;
+        repeat (8) @(posedge clk);
+        #1;
+        if (dut.layout.notch_x != 640 ||
+            dut.notch_position_snapshot != 256 ||
+            dut.notch_text_pixel != {16{8'h20}} ||
+            !dut.spectrum_config_pending_pixel)
+            $fatal(1, "Spectrum configuration changed before vertical blanking");
+        commit_layout;
+        if (dut.layout.notch_x != 352 ||
+            dut.notch_text_pixel != 128'h4E000000000000000000000000000000 ||
+            dut.spectrum_config_pending_pixel)
+            $fatal(1, "Spectrum configuration was not committed atomically at vertical blanking");
 
         @(negedge clk);
         dut.timing.x = 12'd1300;
@@ -430,7 +533,7 @@ module video_sim;
                 16'd64 + (memory_index % 63 + 1);
         check_logo_line(599, 0);
 
-        $display("PASS: callsign rendering, rounded frame, logo sampling, and pipeline alignment");
+        $display("PASS: callsign rendering, rounded frame, logo sampling, spectrum visibility, and pipeline alignment");
         $finish;
     end
 endmodule

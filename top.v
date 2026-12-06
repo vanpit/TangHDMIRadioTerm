@@ -26,6 +26,27 @@ module top #(
     wire [4:0] alert_length;
     wire [23:0] alert_color;
     wire alert_blink, alert_phase;
+    wire spectrum_packet_ready_toggle;
+    wire spectrum_packet_ack_toggle;
+    wire [0:0] spectrum_write_bank;
+    wire [0:0] spectrum_frame_write_bank;
+    wire spectrum_config_toggle;
+    wire spectrum_config_ack_toggle;
+    wire spectrum_write_en;
+    wire [10:0] spectrum_write_addr;
+    wire [7:0] spectrum_write_data;
+    wire spectrum_enable;
+    wire [15:0] spectrum_range_low, spectrum_range_high;
+    wire spectrum_passband_enable, spectrum_notch_enable, spectrum_contour_enable;
+    wire [9:0] spectrum_passband_left, spectrum_passband_right;
+    wire [9:0] spectrum_notch_position, spectrum_notch_left, spectrum_notch_right;
+    wire [9:0] spectrum_contour_position, spectrum_contour_width;
+    wire [127:0] spectrum_width_text, spectrum_shift_text, spectrum_notch_text, spectrum_contour_text;
+    wire [4:0] spectrum_width_length, spectrum_shift_length, spectrum_notch_text_length, spectrum_contour_text_length;
+    wire spectrum_fresh_frame;
+    wire [0:0] spectrum_read_bank;
+    wire [7:0] spectrum_read_data;
+    wire [10:0] spectrum_read_addr;
 
     uart_rx #(.CLK_HZ(27000000), .BAUD(UART_BAUD)) receiver (
         .clk(clk),
@@ -52,6 +73,44 @@ module top #(
         .alert(alert), .alert_length(alert_length),
         .alert_color(alert_color), .alert_blink(alert_blink),
         .alert_phase(alert_phase)
+    );
+
+    spectrum_protocol spectrum (
+        .clk(clk), .rx_data(received_byte), .rx_valid(received_valid),
+        .packet_ack_toggle(spectrum_packet_ack_toggle),
+        .read_bank(spectrum_read_bank),
+        .config_ack_toggle(spectrum_config_ack_toggle),
+        .packet_ready_toggle(spectrum_packet_ready_toggle),
+        .write_bank(spectrum_write_bank),
+        .frame_write_bank(spectrum_frame_write_bank),
+        .config_toggle(spectrum_config_toggle), .write_en(spectrum_write_en),
+        .write_addr(spectrum_write_addr), .write_data(spectrum_write_data),
+        .spectrum_enable(spectrum_enable),
+        .range_low(spectrum_range_low), .range_high(spectrum_range_high),
+        .passband_enable(spectrum_passband_enable),
+        .passband_left(spectrum_passband_left), .passband_right(spectrum_passband_right),
+        .notch_enable(spectrum_notch_enable),
+        .notch_position(spectrum_notch_position),
+        .notch_left(spectrum_notch_left), .notch_right(spectrum_notch_right),
+        .contour_enable(spectrum_contour_enable),
+        .contour_position(spectrum_contour_position), .contour_width(spectrum_contour_width),
+        .width_text(spectrum_width_text), .width_length(spectrum_width_length),
+        .shift_text(spectrum_shift_text), .shift_length(spectrum_shift_length),
+        .notch_text(spectrum_notch_text), .notch_text_length(spectrum_notch_text_length),
+        .contour_text(spectrum_contour_text), .contour_text_length(spectrum_contour_text_length),
+        .fresh_frame(spectrum_fresh_frame)
+    );
+
+    spectrum_buffer spectrum_bram (
+        .write_clk(clk),
+        .write_en(spectrum_write_en),
+        .write_bank(spectrum_frame_write_bank),
+        .write_addr(spectrum_write_addr),
+        .write_data(spectrum_write_data),
+        .read_clk(pixel_clk),
+        .read_bank(spectrum_read_bank),
+        .read_addr(spectrum_read_addr),
+        .read_data(spectrum_read_data)
     );
 
     device_id_response #(.CLK_HZ(27000000), .BAUD(UART_BAUD)) id_response (
@@ -91,6 +150,26 @@ module top #(
         .frequency_color(frequency_color),
         .alert(alert), .alert_length(alert_length),
         .alert_color(alert_color), .alert_phase(alert_phase),
+        .packet_ready_toggle(spectrum_packet_ready_toggle),
+        .packet_ack_toggle(spectrum_packet_ack_toggle),
+        .spectrum_read_bank(spectrum_read_bank),
+        .spectrum_config_toggle(spectrum_config_toggle),
+        .spectrum_config_ack_toggle(spectrum_config_ack_toggle),
+        .spectrum_enable(spectrum_enable),
+        .passband_enable(spectrum_passband_enable),
+        .passband_left(spectrum_passband_left), .passband_right(spectrum_passband_right),
+        .notch_enable(spectrum_notch_enable),
+        .notch_position(spectrum_notch_position),
+        .notch_left(spectrum_notch_left), .notch_right(spectrum_notch_right),
+        .contour_enable(spectrum_contour_enable),
+        .contour_position(spectrum_contour_position), .contour_width(spectrum_contour_width),
+        .width_text(spectrum_width_text), .width_length(spectrum_width_length),
+        .shift_text(spectrum_shift_text), .shift_length(spectrum_shift_length),
+        .notch_text(spectrum_notch_text), .notch_text_length(spectrum_notch_text_length),
+        .contour_text(spectrum_contour_text), .contour_text_length(spectrum_contour_text_length),
+        .spectrum_read_addr(spectrum_read_addr),
+        .spectrum_amplitude(spectrum_read_data),
+        .spectrum_fresh_frame(spectrum_fresh_frame),
         .hsync(hs), .vsync(vs),
         .active(active), .rgb(rgb)
     );
