@@ -58,3 +58,39 @@ z refaktoryzacji architektury renderera HDMI opisanej w
      timingu; oceniaj wynik najgorszego seeda.
 - Raportuj wyniki uczciwie: estymata po placemencie to nie wynik końcowy;
   liczy się raport po routingu.
+
+## Programowanie flash Tang Nano 20K
+
+- Do trwałego zapisu używaj Gowin Programmer CLI (`programmer_cli.exe`),
+  a nie `program-sram.ps1` ani operacji SRAM. `build\radio_callsign.fs`
+  musi pochodzić z aktualnego, poprawnego builda.
+- Najpierw przeskanuj kable i użyj lokalizacji USB zgłoszonej dla płytki;
+  nie zakładaj, że numer lokalizacji jest stały:
+
+  ```powershell
+  $ProgrammerCli = 'C:\path\to\programmer_cli.exe'
+  & $ProgrammerCli --scan-cables F
+  ```
+
+- Dla kabla `USB Debugger A` użyj `--cable-index 4`. Przed zapisem potwierdź
+  układ i ID przez skan urządzeń, podstawiając lokalizację z poprzedniego
+  polecenia:
+
+  ```powershell
+  $UsbLocation = 12345
+  & $ProgrammerCli --scan --cable-index 4 --location $UsbLocation
+  ```
+
+  Oczekiwany układ to `GW2AR-18C` (ID `0x0000081B`).
+- Trwałe programowanie z kasowaniem i weryfikacją wykonuje operacja 9
+  (`exFlash Erase,Program,Verify`):
+
+  ```powershell
+  & $ProgrammerCli --cable-index 4 --location $UsbLocation `
+    --device GW2AR-18C --operation_index 9 `
+    --fsFile 'build\radio_callsign.fs'
+  ```
+
+- Kontynuuj tylko po kodzie wyjścia 0 i komunikacie `SPI program and verify
+  success!`. Operacja SRAM (`--write-sram` lub indeks 2) nie zapisuje flash
+  i jej wynik nie przetrwa wyłączenia zasilania.

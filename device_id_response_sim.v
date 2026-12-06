@@ -2,7 +2,7 @@
 `default_nettype none
 
 module device_id_response_sim;
-    localparam integer BIT_TICKS = 234;
+    localparam integer BIT_TICKS = 9;
     localparam [199:0] EXPECTED = {
         8'hA5, 8'h01, 8'h84, 8'h14, "TANG-HDMI-RADIO-TERM", 8'hD0
     };
@@ -17,7 +17,7 @@ module device_id_response_sim;
 
     always #5 clk = ~clk;
 
-    uart_rx host_to_fpga (
+    uart_rx #(.CLK_HZ(27000000), .BAUD(3000000)) host_to_fpga (
         .clk(clk), .rx(host_tx), .data(rx_data), .data_valid(rx_valid)
     );
     callsign_protocol protocol (
@@ -26,8 +26,10 @@ module device_id_response_sim;
         .callsign_length(callsign_length), .frequency(frequency),
         .frequency_length(frequency_length)
     );
-    device_id_response response (.clk(clk), .request(request), .tx(fpga_tx));
-    uart_rx fpga_to_host (
+    device_id_response #(.CLK_HZ(27000000), .BAUD(3000000)) response (
+        .clk(clk), .request(request), .tx(fpga_tx)
+    );
+    uart_rx #(.CLK_HZ(27000000), .BAUD(3000000)) fpga_to_host (
         .clk(clk), .rx(fpga_tx), .data(response_data), .data_valid(response_valid)
     );
 

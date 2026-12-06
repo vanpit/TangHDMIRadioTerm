@@ -2,8 +2,9 @@
 
 ## Serial settings and wiring
 
-- Baud rate: **115200**
+- Baud rate: **3000000**
 - Format: **8 data bits, no parity, 1 stop bit (8N1)**
+- Flow control: **none**
 - Logic: 3.3 V TTL via the Tang Nano 20K onboard USB-UART bridge
 - Host opens the board's UART COM port; its TX signal reaches FPGA pin 70
 - FPGA TX on pin 69 reaches the host's RX through the same USB-UART bridge

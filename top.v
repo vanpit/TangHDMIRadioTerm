@@ -1,6 +1,8 @@
 `default_nettype none
 
-module top(
+module top #(
+    parameter integer UART_BAUD = 3000000
+) (
     input wire clk,
     input wire uart_rx,
     output wire uart_tx,
@@ -25,7 +27,7 @@ module top(
     wire [23:0] alert_color;
     wire alert_blink, alert_phase;
 
-    uart_rx #(.CLK_HZ(27000000), .BAUD(115200)) receiver (
+    uart_rx #(.CLK_HZ(27000000), .BAUD(UART_BAUD)) receiver (
         .clk(clk),
         .rx(uart_rx),
         .data(received_byte),
@@ -52,7 +54,7 @@ module top(
         .alert_phase(alert_phase)
     );
 
-    device_id_response id_response (
+    device_id_response #(.CLK_HZ(27000000), .BAUD(UART_BAUD)) id_response (
         .clk(clk), .request(identify_request), .tx(uart_tx)
     );
 

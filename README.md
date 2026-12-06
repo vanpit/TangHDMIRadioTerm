@@ -1,7 +1,7 @@
 # SQ8MSX callsign display for Tang Nano 20K
 
 This FPGA design reads a callsign frame from the board's onboard USB-UART
-bridge at 115200 baud and displays the callsign centered on the HDMI output.
+bridge at 3000000 baud and displays the callsign centered on the HDMI output.
 The output is fixed at 1280x720, 60 Hz (16:9); the display must support this
 mode. EDID-based mode selection is not used.
 
@@ -117,9 +117,12 @@ Gowin Programmer's external flash erase, program and verify operation:
 The programmed image is retained across power cycles.
 
 The board UART RX is FPGA pin 70 and TX is pin 69 (through the onboard bridge).
-Use the serial port exposed by the board, configure 115200 baud, 8 data bits,
-no parity, 1 stop bit, and exchange protocol frames described in
+Use the serial port exposed by the board, configure 3000000 baud, 8 data bits,
+no parity, 1 stop bit, no flow control, and exchange protocol frames described in
 [`docs/protocol.md`](docs/protocol.md).
+
+The firmware baud rate is controlled by the `UART_BAUD` parameter in `top.v`;
+set it to `115200` to build a legacy-speed image.
 
 ## Simulation
 

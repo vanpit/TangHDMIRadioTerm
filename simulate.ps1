@@ -10,7 +10,7 @@ New-Item -ItemType Directory -Force build | Out-Null
 $simulations = @(
     @{ Top = 'uart_rx_sim'; Files = @('uart_rx_sim.v', 'uart_rx.v') },
     @{ Top = 'uart_activity_led_sim'; Files = @('uart_activity_led_sim.v', 'uart_activity_led.v') },
-    @{ Top = 'callsign_protocol_sim'; Files = @('callsign_protocol_sim.v', 'callsign_protocol.v') },
+    @{ Top = 'callsign_protocol_sim'; Files = @('callsign_protocol_sim.v', 'callsign_protocol.v', 'uart_rx.v') },
     @{ Top = 'device_id_response_sim'; Files = @('device_id_response_sim.v', 'callsign_protocol.v', 'device_id_response.v', 'uart_rx.v', 'uart_tx.v') },
     @{ Top = 'video_sim'; Files = @('video_sim.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'box_renderer.v', 'logo_renderer.v') },
     @{ Top = 'top_sim'; Files = @('top_sim.v', 'top.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'box_renderer.v', 'logo_renderer.v', 'tmds.v', 'uart_rx.v', 'uart_tx.v', 'device_id_response.v', 'uart_activity_led.v', 'callsign_protocol.v') },

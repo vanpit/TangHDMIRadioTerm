@@ -3,8 +3,9 @@
 
 module callsign_protocol_sim;
     reg clk = 0;
-    reg [7:0] rx_data = 0;
-    reg rx_valid = 0;
+    reg serial_rx = 1;
+    wire [7:0] rx_data;
+    wire rx_valid;
     wire [127:0] callsign;
     wire [4:0] callsign_length;
     wire [127:0] callsign_colors;
@@ -17,6 +18,10 @@ module callsign_protocol_sim;
     wire alert_blink, alert_phase;
 
     always #5 clk = ~clk;
+
+    uart_rx #(.CLK_HZ(27000000), .BAUD(3000000)) receiver (
+        .clk(clk), .rx(serial_rx), .data(rx_data), .data_valid(rx_valid)
+    );
 
     callsign_protocol #(.CLK_HZ(2000)) dut (
         .clk(clk), .rx_data(rx_data), .rx_valid(rx_valid),
@@ -47,12 +52,16 @@ module callsign_protocol_sim;
 
     task send_byte;
         input [7:0] value;
+        integer bit_number;
         begin
-            @(negedge clk);
-            rx_data = value;
-            rx_valid = 1;
-            @(negedge clk);
-            rx_valid = 0;
+            serial_rx = 1'b0;
+            repeat (9) @(negedge clk);
+            for (bit_number = 0; bit_number < 8; bit_number = bit_number + 1) begin
+                serial_rx = value[bit_number];
+                repeat (9) @(negedge clk);
+            end
+            serial_rx = 1'b1;
+            repeat (9) @(negedge clk);
         end
     endtask
 

@@ -11,11 +11,15 @@ module uart_rx #(
 );
     localparam integer BIT_TICKS = CLK_HZ / BAUD;
     localparam integer HALF_BIT_TICKS = BIT_TICKS / 2;
-    localparam [1:0] IDLE = 2'd0, START = 2'd1, DATA = 2'd2, STOP = 2'd3;
+    // Account for the two-flop RX synchronizer before timing the start midpoint.
+    localparam integer START_DELAY_TICKS =
+        (HALF_BIT_TICKS > 2) ? HALF_BIT_TICKS - 2 : 1;
+    localparam [2:0] IDLE = 3'd0, START = 3'd1, DATA = 3'd2,
+                     STOP = 3'd3, RECOVER = 3'd4;
 
     reg rx_meta = 1'b1;
     reg rx_sync = 1'b1;
-    reg [1:0] state = IDLE;
+    reg [2:0] state = IDLE;
     reg [31:0] tick_count = 0;
     reg [2:0] bit_index = 0;
     reg [7:0] shift = 0;
@@ -28,7 +32,7 @@ module uart_rx #(
         case (state)
             IDLE: begin
                 if (!rx_sync) begin
-                    tick_count <= HALF_BIT_TICKS - 1;
+                    tick_count <= START_DELAY_TICKS - 1;
                     state <= START;
                 end
             end
@@ -62,9 +66,15 @@ module uart_rx #(
                     if (rx_sync) begin
                         data <= shift;
                         data_valid <= 1'b1;
+                        state <= IDLE;
+                    end else begin
+                        state <= RECOVER;
                     end
-                    state <= IDLE;
                 end
+            end
+            RECOVER: begin
+                if (rx_sync)
+                    state <= IDLE;
             end
             default: state <= IDLE;
         endcase
