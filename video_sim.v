@@ -43,6 +43,10 @@ module video_sim;
     localparam PIPE = 11;
 
     always #5 clk = ~clk;
+    always @(posedge clk) begin
+        if (dut.spectrum_text_store.write_enable && !dut.timing.vblank)
+            $fatal(1, "Active spectrum text bank was written outside vertical blanking");
+    end
 
     video dut (
         .clk(clk), .reset(reset),
@@ -95,7 +99,7 @@ module video_sim;
             @(negedge clk);
             force dut.timing.y = 12'd720;
             force dut.timing.x = 12'd0;
-            repeat (8) @(posedge clk);
+            repeat (80) @(posedge clk);
             release dut.timing.y;
             release dut.timing.x;
             @(negedge clk);
@@ -435,16 +439,23 @@ module video_sim;
         spectrum_config_toggle = 0;
         repeat (8) @(posedge clk);
         #1;
+        force dut.spectrum_text_address = 6'd32;
+        @(posedge clk);
+        #1;
         if (dut.layout.notch_x != 640 ||
             dut.notch_position_snapshot != 256 ||
-            dut.notch_text_pixel != {16{8'h20}} ||
+            dut.spectrum_text_char !== 8'h20 ||
             !dut.spectrum_config_pending_pixel)
             $fatal(1, "Spectrum configuration changed before vertical blanking");
+        release dut.spectrum_text_address;
         commit_layout;
-        if (dut.layout.notch_x != 352 ||
-            dut.notch_text_pixel != 128'h4E000000000000000000000000000000 ||
+        force dut.spectrum_text_address = 6'd32;
+        @(posedge clk);
+        #1;
+        if (dut.layout.notch_x != 352 || dut.spectrum_text_char !== 8'h4e ||
             dut.spectrum_config_pending_pixel)
             $fatal(1, "Spectrum configuration was not committed atomically at vertical blanking");
+        release dut.spectrum_text_address;
 
         @(negedge clk);
         dut.timing.x = 12'd1300;

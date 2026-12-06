@@ -122,26 +122,71 @@ module video #(
     reg contour_enable_snapshot = 0;
     reg [9:0] contour_position_snapshot = 512;
     reg [9:0] contour_width_snapshot = 64;
-    reg [127:0] width_text_pixel = {16{8'h20}};
     reg [4:0] width_length_pixel = 0;
-    reg [127:0] width_text_snapshot = {16{8'h20}};
     reg [4:0] width_length_snapshot = 0;
-    reg [127:0] shift_text_pixel = {16{8'h20}};
     reg [4:0] shift_length_pixel = 0;
-    reg [127:0] shift_text_snapshot = {16{8'h20}};
     reg [4:0] shift_length_snapshot = 0;
-    reg [127:0] notch_text_pixel = {16{8'h20}};
     reg [4:0] notch_text_length_pixel = 0;
-    reg [127:0] notch_text_snapshot = {16{8'h20}};
     reg [4:0] notch_text_length_snapshot = 0;
-    reg [127:0] contour_text_pixel = {16{8'h20}};
     reg [4:0] contour_text_length_pixel = 0;
-    reg [127:0] contour_text_snapshot = {16{8'h20}};
     reg [4:0] contour_text_length_snapshot = 0;
     reg spectrum_config_pending_pixel = 0;
-    reg [1:0] spectrum_config_settle = 0;
     reg normal_mode_meta = 0;
     reg normal_mode_sync = 0;
+    reg spectrum_text_copy_active = 0;
+    reg [5:0] spectrum_text_copy_index = 0;
+    wire [5:0] spectrum_text_address;
+    wire [7:0] spectrum_text_char;
+    wire [7:0] spectrum_text_copy_data;
+    wire spectrum_config_arrival =
+        spectrum_config_sync != spectrum_config_seen;
+    wire spectrum_text_copy_room = vblank &&
+        ((y < v_total - 1'b1) ||
+         (h_total > 12'd65 && x <= h_total - 12'd65));
+    wire spectrum_text_copy_start = !spectrum_text_copy_active &&
+        spectrum_config_pending_pixel && spectrum_text_copy_room;
+    wire spectrum_config_commit = spectrum_text_copy_active &&
+        spectrum_text_copy_index == 6'd63 && vblank &&
+        !spectrum_config_arrival;
+
+    reg [7:0] spectrum_text_copy_byte;
+    always @* begin
+        case (spectrum_text_copy_index[5:4])
+            2'd0: spectrum_text_copy_byte =
+                width_text[127 - (spectrum_text_copy_index[3:0] * 8) -: 8];
+            2'd1: spectrum_text_copy_byte =
+                shift_text[127 - (spectrum_text_copy_index[3:0] * 8) -: 8];
+            2'd2: spectrum_text_copy_byte =
+                notch_text[127 - (spectrum_text_copy_index[3:0] * 8) -: 8];
+            default: spectrum_text_copy_byte =
+                contour_text[127 - (spectrum_text_copy_index[3:0] * 8) -: 8];
+        endcase
+    end
+    assign spectrum_text_copy_data = spectrum_text_copy_byte;
+
+    spectrum_text_memory spectrum_text_store (
+        .clk(clk),
+        .write_enable(!reset && spectrum_text_copy_active),
+        .write_address(spectrum_text_copy_index),
+        .write_data(spectrum_text_copy_data),
+        .read_address(spectrum_text_address),
+        .read_data(spectrum_text_char)
+    );
+
+    always @(posedge clk) begin
+        if (reset) begin
+            spectrum_text_copy_active <= 0;
+            spectrum_text_copy_index <= 0;
+        end else if (spectrum_config_commit) begin
+            spectrum_text_copy_active <= 0;
+            spectrum_text_copy_index <= 0;
+        end else if (spectrum_text_copy_start) begin
+            spectrum_text_copy_active <= 1;
+            spectrum_text_copy_index <= 0;
+        end else if (spectrum_text_copy_active) begin
+            spectrum_text_copy_index <= spectrum_text_copy_index + 1'b1;
+        end
+    end
 
     always @(posedge clk) begin
         if (reset) begin
@@ -160,24 +205,15 @@ module video #(
             contour_enable_snapshot <= 0;
             contour_position_snapshot <= 512;
             contour_width_snapshot <= 64;
-            width_text_pixel <= {16{8'h20}};
             width_length_pixel <= 0;
-            width_text_snapshot <= {16{8'h20}};
             width_length_snapshot <= 0;
-            shift_text_pixel <= {16{8'h20}};
             shift_length_pixel <= 0;
-            shift_text_snapshot <= {16{8'h20}};
             shift_length_snapshot <= 0;
-            notch_text_pixel <= {16{8'h20}};
             notch_text_length_pixel <= 0;
-            notch_text_snapshot <= {16{8'h20}};
             notch_text_length_snapshot <= 0;
-            contour_text_pixel <= {16{8'h20}};
             contour_text_length_pixel <= 0;
-            contour_text_snapshot <= {16{8'h20}};
             contour_text_length_snapshot <= 0;
             spectrum_config_pending_pixel <= 0;
-            spectrum_config_settle <= 0;
             normal_mode_meta <= 0;
             normal_mode_sync <= 0;
         end else begin
@@ -185,7 +221,6 @@ module video #(
             spectrum_config_sync <= spectrum_config_meta;
             if (spectrum_config_sync != spectrum_config_seen) begin
                 spectrum_config_seen <= spectrum_config_sync;
-                spectrum_config_ack_toggle <= spectrum_config_sync;
                 spectrum_enable_snapshot <= spectrum_enable;
                 passband_enable_snapshot <= passband_enable;
                 passband_left_snapshot <= passband_left;
@@ -197,31 +232,18 @@ module video #(
                 contour_enable_snapshot <= contour_enable;
                 contour_position_snapshot <= contour_position;
                 contour_width_snapshot <= contour_width;
-                width_text_snapshot <= width_text;
                 width_length_snapshot <= width_length;
-                shift_text_snapshot <= shift_text;
                 shift_length_snapshot <= shift_length;
-                notch_text_snapshot <= notch_text;
                 notch_text_length_snapshot <= notch_text_length;
-                contour_text_snapshot <= contour_text;
                 contour_text_length_snapshot <= contour_text_length;
                 spectrum_config_pending_pixel <= 1;
-                spectrum_config_settle <= 0;
             end else begin
-                // Let the layout pipeline settle before applying text at vblank.
-                spectrum_config_settle <= {
-                    spectrum_config_settle[0], spectrum_config_pending_pixel
-                };
-                if (vblank && spectrum_config_pending_pixel &&
-                    spectrum_config_settle[1]) begin
-                    width_text_pixel <= width_text_snapshot;
+                if (spectrum_config_commit) begin
                     width_length_pixel <= width_length_snapshot;
-                    shift_text_pixel <= shift_text_snapshot;
                     shift_length_pixel <= shift_length_snapshot;
-                    notch_text_pixel <= notch_text_snapshot;
                     notch_text_length_pixel <= notch_text_length_snapshot;
-                    contour_text_pixel <= contour_text_snapshot;
                     contour_text_length_pixel <= contour_text_length_snapshot;
+                    spectrum_config_ack_toggle <= spectrum_config_sync;
                     spectrum_config_pending_pixel <= 0;
                 end
             end
@@ -238,6 +260,7 @@ module video #(
 
     video_layout layout (
         .clk(clk), .reset(reset), .vblank(vblank),
+        .spectrum_commit(spectrum_config_commit),
         .h_active(h_active), .v_active(v_active),
         .callsign_length(callsign_length),
         .frequency_length(frequency_length),
@@ -345,8 +368,8 @@ module video #(
         .width_length(width_length_pixel), .shift_length(shift_length_pixel),
         .notch_length(notch_text_length_pixel),
         .contour_length(contour_text_length_pixel),
-        .width_text(width_text_pixel), .shift_text(shift_text_pixel),
-        .notch_text(notch_text_pixel), .contour_text(contour_text_pixel),
+        .text_char(spectrum_text_char),
+        .text_address(spectrum_text_address),
         .pixel_on(spectrum_text_on_s2),
         .value_pixel_on(spectrum_value_pixel_on_s2)
     );

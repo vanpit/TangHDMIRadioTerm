@@ -124,6 +124,10 @@ module spectrum_sim;
     reg [0:0] ready_before_bad_frame;
     reg [15:0] test_crc;
     reg [7:0] expected_byte;
+    reg [7:0] ascii_test_payload [0:67];
+    reg [7:0] ascii_test_crc;
+    reg [127:0] saved_width_text;
+    integer text_index;
 
     function [15:0] crc16_byte;
         input [15:0] crc;
@@ -135,6 +139,19 @@ module spectrum_sim;
             for (bit_number = 0; bit_number < 8; bit_number = bit_number + 1)
                 work = work[15] ? ((work << 1) ^ 16'h1021) : (work << 1);
             crc16_byte = work;
+        end
+    endfunction
+
+    function [7:0] crc8_byte;
+        input [7:0] crc;
+        input [7:0] value;
+        reg [7:0] work;
+        integer bit_number;
+        begin
+            work = crc ^ value;
+            for (bit_number = 0; bit_number < 8; bit_number = bit_number + 1)
+                work = work[7] ? ((work << 1) ^ 8'h07) : (work << 1);
+            crc8_byte = work;
         end
     endfunction
 
@@ -168,6 +185,69 @@ module spectrum_sim;
             #1;
             @(negedge clk);
             rx_valid = 0;
+        end
+    endtask
+
+    task send_uart_byte;
+        input [7:0] value;
+        begin
+            send_byte(value);
+            repeat (88) @(posedge clk);
+        end
+    endtask
+
+    task send_ascii_command;
+        input [7:0] command;
+        input integer length;
+        input integer corrupt_crc;
+        integer byte_index;
+        reg [7:0] frame_crc;
+        begin
+            frame_crc = crc8_byte(0, 8'h01);
+            frame_crc = crc8_byte(frame_crc, command);
+            frame_crc = crc8_byte(frame_crc, length[7:0]);
+            send_uart_byte(8'hA5);
+            send_uart_byte(8'h01);
+            send_uart_byte(command);
+            send_uart_byte(length[7:0]);
+            for (byte_index = 0; byte_index < length; byte_index = byte_index + 1) begin
+                frame_crc = crc8_byte(frame_crc, ascii_test_payload[byte_index]);
+                send_uart_byte(ascii_test_payload[byte_index]);
+            end
+            send_uart_byte(frame_crc ^ (corrupt_crc ? 8'h01 : 8'h00));
+            if (protocol.ascii_apply_active)
+                $fatal(1, "ASCII payload application exceeded the byte interval");
+        end
+    endtask
+
+    task prepare_text_command;
+        input [7:0] tag;
+        input [7:0] width_chars;
+        input [7:0] shift_chars;
+        input [7:0] notch_chars;
+        input [7:0] contour_chars;
+        integer char_index;
+        begin
+            ascii_test_payload[0] = width_chars;
+            ascii_test_payload[17] = shift_chars;
+            ascii_test_payload[34] = notch_chars;
+            ascii_test_payload[51] = contour_chars;
+            for (char_index = 0; char_index < 16; char_index = char_index + 1) begin
+                ascii_test_payload[1 + char_index] = tag + char_index;
+                ascii_test_payload[18 + char_index] = tag + 8'h20 + char_index;
+                ascii_test_payload[35 + char_index] = tag + 8'h40 + char_index;
+                ascii_test_payload[52 + char_index] = tag + 8'h60 + char_index;
+            end
+        end
+    endtask
+
+    task acknowledge_config;
+        begin
+            repeat (3) @(posedge clk);
+            @(negedge clk);
+            config_ack_toggle = config_toggle;
+            repeat (4) @(posedge clk);
+            #1;
         end
     endtask
 
@@ -450,7 +530,102 @@ module spectrum_sim;
             renderer_bram.memory[i] = 0;
         check_waveform_peak(0, 0);
 
-        $display("PASS: BRAM, 1024-sample scan, amplitude scaling, peaks, COBS integrity, bank ACK, timeout");
+        ascii_test_payload[0] = 8'h34;
+        ascii_test_payload[1] = 8'h12;
+        ascii_test_payload[2] = 8'h78;
+        ascii_test_payload[3] = 8'h56;
+        send_ascii_command(8'h0B, 4, 0);
+        if (range_low !== 16'h1234 || range_high !== 16'h5678)
+            $fatal(1, "Sequentially read command payload was byte-swapped or incomplete");
+        acknowledge_config;
+
+        prepare_text_command(8'h41, 0, 1, 16, 16);
+        send_ascii_command(8'h0F, 68, 0);
+        if (width_length !== 0 || shift_length !== 1 ||
+            notch_text_length !== 16 || contour_text_length !== 16 ||
+            width_text[127 -: 8] !== 8'h41 ||
+            width_text[127 - 15*8 -: 8] !== 8'h50 ||
+            contour_text[127 - 15*8 -: 8] !== 8'hb0)
+            $fatal(1, "Text payload copy lost its first/last character or length");
+        acknowledge_config;
+
+        prepare_text_command(8'h51, 17, 1, 1, 1);
+        saved_width_text = width_text;
+        ascii_test_crc = config_toggle;
+        send_ascii_command(8'h0F, 68, 0);
+        if (width_text !== saved_width_text || config_toggle !== ascii_test_crc)
+            $fatal(1, "Text lengths greater than 16 were not rejected atomically");
+
+        prepare_text_command(8'h61, 1, 1, 1, 1);
+        send_ascii_command(8'h0F, 68, 1);
+        if (width_text !== saved_width_text || config_toggle !== ascii_test_crc)
+            $fatal(1, "Bad CRC text command changed the published configuration");
+
+        prepare_text_command(8'h71, 16, 16, 16, 16);
+        send_ascii_command(8'h0F, 68, 0);
+        if (width_length !== 16 || shift_length !== 16 ||
+            notch_text_length !== 16 || contour_text_length !== 16 ||
+            width_text[127 -: 8] !== 8'h71 ||
+            shift_text[127 - 15*8 -: 8] !== 8'ha0)
+            $fatal(1, "Later text command mismatch: lengths=%0d/%0d/%0d/%0d first=%h last_shift=%h",
+                   width_length, shift_length, notch_text_length,
+                   contour_text_length, width_text[127 -: 8],
+                   shift_text[127 - 15*8 -: 8]);
+        acknowledge_config;
+
+        prepare_text_command(8'h31, 1, 0, 1, 0);
+        send_ascii_command(8'h0F, 68, 0);
+        if (width_length !== 1 || shift_length !== 0 ||
+            notch_text_length !== 1 || contour_text_length !== 0)
+            $fatal(1, "Zero- and one-character values were not preserved");
+        acknowledge_config;
+
+        prepare_text_command(8'h81, 16, 16, 16, 16);
+        send_ascii_command(8'h0F, 68, 0);
+        prepare_text_command(8'h91, 1, 0, 1, 0);
+        send_ascii_command(8'h0F, 68, 0);
+        if (width_text[127 -: 8] !== 8'h81 ||
+            width_length !== 16)
+            $fatal(1, "A later text frame changed the published mailbox before ACK");
+        acknowledge_config;
+        if (width_text[127 -: 8] !== 8'h91 ||
+            width_length !== 1 || shift_length !== 0 ||
+            notch_text_length !== 1 || contour_text_length !== 0)
+            $fatal(1, "Consecutive text frames were not coalesced after ACK");
+        acknowledge_config;
+
+        ascii_test_payload[0] = 8'h34;
+        ascii_test_payload[1] = 8'h12;
+        ascii_test_payload[2] = 8'h78;
+        ascii_test_payload[3] = 8'h56;
+        send_ascii_command(8'h0B, 4, 0);
+        if (range_low !== 16'h1234 || range_high !== 16'h5678)
+            $fatal(1, "Initial mailbox configuration was not published");
+
+        ascii_test_payload[0] = 8'hbc;
+        ascii_test_payload[1] = 8'h9a;
+        ascii_test_payload[2] = 8'hf0;
+        ascii_test_payload[3] = 8'hde;
+        send_ascii_command(8'h0B, 4, 0);
+        ascii_test_payload[0] = 1;
+        ascii_test_payload[1] = 8'h23;
+        ascii_test_payload[2] = 1;
+        ascii_test_payload[3] = 8'h56;
+        ascii_test_payload[4] = 2;
+        send_ascii_command(8'h0C, 5, 0);
+        if (range_low !== 16'h1234 || range_high !== 16'h5678 ||
+            passband_enable !== 0)
+            $fatal(1, "Published configuration changed before its CDC ACK");
+        acknowledge_config;
+        if (range_low !== 16'h9abc || range_high !== 16'hdef0 ||
+            !passband_enable || passband_left !== 10'h123 ||
+            passband_right !== 10'h256)
+            $fatal(1, "ACK coalescing mismatch: range=%h/%h pass=%b %h-%h",
+                   range_low, range_high, passband_enable,
+                   passband_left, passband_right);
+        acknowledge_config;
+
+        $display("PASS: spectrum buffer, COBS integrity, A5 payload sequencing/CRC/lengths and bank ACK");
         $finish;
     end
 endmodule

@@ -43,6 +43,9 @@ module spectrum_protocol #(
     localparam integer DATA_TIMEOUT = CLK_HZ;
     localparam [31:0] TIMEOUT_COUNT = DATA_TIMEOUT;
     localparam [31:0] RX_TIMEOUT_COUNT = CLK_HZ / 10;
+    localparam integer TIMEOUT_WIDTH = (CLK_HZ < 1) ? 1 : $clog2(CLK_HZ + 1);
+    localparam integer RX_TIMEOUT_WIDTH =
+        (RX_TIMEOUT_COUNT < 1) ? 1 : $clog2(RX_TIMEOUT_COUNT + 1);
     localparam [10:0] MAX_DECODED_BYTES = 1032;
     localparam [10:0] MAX_ENCODED_BYTES = 1037;
 
@@ -64,20 +67,60 @@ module spectrum_protocol #(
     reg ascii_mode = 0;
     reg [2:0] ascii_state = 0;
     reg [7:0] ascii_command = 0;
-    reg [7:0] ascii_length = 0;
+    reg [6:0] ascii_length = 0;
     reg [6:0] ascii_index = 0;
-    reg [7:0] ascii_payload [0:67];
+    reg [6:0] ascii_payload_read_address = 0;
+    wire [7:0] ascii_payload_read_data;
+    wire ascii_payload_write_enable =
+        rx_valid && !binary_mode && ascii_mode && ascii_state == 5;
+    reg [3:0] ascii_text_lengths_valid = 4'hf;
+    reg ascii_apply_active = 0;
+    reg [7:0] ascii_apply_command = 0;
+    reg [6:0] ascii_apply_length = 0;
+    reg [6:0] ascii_apply_index = 0;
     reg [7:0] ascii_crc = 0;
     reg [7:0] ascii_crc_calc = 0;
     reg packet_ack_sync0 = 0;
     reg packet_ack_sync1 = 0;
-    reg [31:0] timeout_count = 0;
-    reg [31:0] rx_timeout_count = 0;
+    reg [TIMEOUT_WIDTH-1:0] timeout_count = 0;
+    reg [RX_TIMEOUT_WIDTH-1:0] rx_timeout_count = 0;
     reg read_bank_meta = 0;
     reg read_bank_sync = 0;
     reg config_ack_meta = 0;
     reg config_ack_sync = 0;
     reg config_pending = 0;
+    reg config_inflight = 0;
+
+    reg spectrum_enable_work = 0;
+    reg [15:0] range_low_work = 0;
+    reg [15:0] range_high_work = 4000;
+    reg passband_enable_work = 0;
+    reg [9:0] passband_left_work = 0;
+    reg [9:0] passband_right_work = 1023;
+    reg notch_enable_work = 0;
+    reg [9:0] notch_position_work = 512;
+    reg [9:0] notch_left_work = 508;
+    reg [9:0] notch_right_work = 516;
+    reg contour_enable_work = 0;
+    reg [9:0] contour_position_work = 512;
+    reg [9:0] contour_width_work = 64;
+    reg [127:0] width_text_work = {16{8'h20}};
+    reg [4:0] width_length_work = 0;
+    reg [127:0] shift_text_work = {16{8'h20}};
+    reg [4:0] shift_length_work = 0;
+    reg [127:0] notch_text_work = {16{8'h20}};
+    reg [4:0] notch_text_length_work = 0;
+    reg [127:0] contour_text_work = {16{8'h20}};
+    reg [4:0] contour_text_length_work = 0;
+
+    spectrum_payload_memory payload_memory (
+        .clk(clk),
+        .write_enable(ascii_payload_write_enable),
+        .write_address(ascii_index),
+        .write_data(rx_data),
+        .read_address(ascii_payload_read_address),
+        .read_data(ascii_payload_read_data)
+    );
 
     function [15:0] crc16_byte;
         input [15:0] crc;
@@ -162,18 +205,121 @@ module spectrum_protocol #(
         end
     endtask
 
-    integer ti;
     always @(posedge clk) begin
         write_en <= 0;
+        if (ascii_apply_active) begin
+            case (ascii_apply_command)
+                8'h0A: spectrum_enable_work <= ascii_payload_read_data[0];
+                8'h0B: begin
+                    case (ascii_apply_index)
+                        0: range_low_work[7:0] <= ascii_payload_read_data;
+                        1: range_low_work[15:8] <= ascii_payload_read_data;
+                        2: range_high_work[7:0] <= ascii_payload_read_data;
+                        3: range_high_work[15:8] <= ascii_payload_read_data;
+                        default: ;
+                    endcase
+                end
+                8'h0C: begin
+                    case (ascii_apply_index)
+                        0: passband_enable_work <= ascii_payload_read_data[0];
+                        1: passband_left_work[7:0] <= ascii_payload_read_data;
+                        2: passband_left_work[9:8] <= ascii_payload_read_data[1:0];
+                        3: passband_right_work[7:0] <= ascii_payload_read_data;
+                        4: passband_right_work[9:8] <= ascii_payload_read_data[1:0];
+                        default: ;
+                    endcase
+                end
+                8'h0D: begin
+                    case (ascii_apply_index)
+                        0: notch_enable_work <= ascii_payload_read_data[0];
+                        1: begin
+                            notch_position_work[7:0] <= ascii_payload_read_data;
+                            notch_left_work[7:0] <= ascii_payload_read_data;
+                        end
+                        2: begin
+                            notch_position_work[9:8] <= ascii_payload_read_data[1:0];
+                            notch_left_work[9:8] <= ascii_payload_read_data[1:0];
+                        end
+                        3: notch_right_work[7:0] <= ascii_payload_read_data;
+                        4: notch_right_work[9:8] <= ascii_payload_read_data[1:0];
+                        default: ;
+                    endcase
+                end
+                8'h0E: begin
+                    case (ascii_apply_index)
+                        0: contour_enable_work <= ascii_payload_read_data[0];
+                        1: contour_position_work[7:0] <= ascii_payload_read_data;
+                        2: contour_position_work[9:8] <= ascii_payload_read_data[1:0];
+                        3: contour_width_work[7:0] <= ascii_payload_read_data;
+                        4: contour_width_work[9:8] <= ascii_payload_read_data[1:0];
+                        default: ;
+                    endcase
+                end
+                8'h0F: begin
+                    if (ascii_apply_index == 0)
+                        width_length_work <= ascii_payload_read_data[4:0];
+                    else if (ascii_apply_index >= 1 && ascii_apply_index <= 16)
+                        width_text_work[127 - ((ascii_apply_index - 1'b1) * 8) -: 8]
+                            <= ascii_payload_read_data;
+                    else if (ascii_apply_index == 17)
+                        shift_length_work <= ascii_payload_read_data[4:0];
+                    else if (ascii_apply_index >= 18 && ascii_apply_index <= 33)
+                        shift_text_work[127 - ((ascii_apply_index - 7'd18) * 8) -: 8]
+                            <= ascii_payload_read_data;
+                    else if (ascii_apply_index == 34)
+                        notch_text_length_work <= ascii_payload_read_data[4:0];
+                    else if (ascii_apply_index >= 35 && ascii_apply_index <= 50)
+                        notch_text_work[127 - ((ascii_apply_index - 7'd35) * 8) -: 8]
+                            <= ascii_payload_read_data;
+                    else if (ascii_apply_index == 51)
+                        contour_text_length_work <= ascii_payload_read_data[4:0];
+                    else if (ascii_apply_index >= 52 && ascii_apply_index <= 67)
+                        contour_text_work[127 - ((ascii_apply_index - 7'd52) * 8) -: 8]
+                            <= ascii_payload_read_data;
+                end
+                default: ;
+            endcase
+            if (ascii_apply_index == ascii_apply_length - 1'b1) begin
+                ascii_apply_active <= 0;
+                config_pending <= 1;
+            end else begin
+                ascii_apply_index <= ascii_apply_index + 1'b1;
+                ascii_payload_read_address <= ascii_apply_index + 1'b1;
+            end
+        end
         packet_ack_sync0 <= packet_ack_toggle;
         packet_ack_sync1 <= packet_ack_sync0;
         read_bank_meta <= read_bank;
         read_bank_sync <= read_bank_meta;
         config_ack_meta <= config_ack_toggle;
         config_ack_sync <= config_ack_meta;
-        if (config_pending && config_ack_sync == config_toggle) begin
+        if (config_inflight && config_ack_sync == config_toggle) begin
+            config_inflight <= 0;
+        end else if (!config_inflight && config_pending) begin
+            spectrum_enable <= spectrum_enable_work;
+            range_low <= range_low_work;
+            range_high <= range_high_work;
+            passband_enable <= passband_enable_work;
+            passband_left <= passband_left_work;
+            passband_right <= passband_right_work;
+            notch_enable <= notch_enable_work;
+            notch_position <= notch_position_work;
+            notch_left <= notch_left_work;
+            notch_right <= notch_right_work;
+            contour_enable <= contour_enable_work;
+            contour_position <= contour_position_work;
+            contour_width <= contour_width_work;
+            width_text <= width_text_work;
+            width_length <= width_length_work;
+            shift_text <= shift_text_work;
+            shift_length <= shift_length_work;
+            notch_text <= notch_text_work;
+            notch_text_length <= notch_text_length_work;
+            contour_text <= contour_text_work;
+            contour_text_length <= contour_text_length_work;
             config_toggle <= ~config_toggle;
             config_pending <= 0;
+            config_inflight <= 1;
         end
         if (rx_valid) begin
             rx_timeout_count <= 0;
@@ -227,6 +373,7 @@ module spectrum_protocol #(
                             ascii_mode <= 1;
                             ascii_state <= 1;
                             ascii_crc_calc <= 0;
+                            ascii_text_lengths_valid <= 4'hf;
                         end
                     end else begin
                         case (ascii_state)
@@ -235,6 +382,7 @@ module spectrum_protocol #(
                                     ascii_mode <= 1;
                                     ascii_state <= 1;
                                     ascii_crc_calc <= 0;
+                                    ascii_text_lengths_valid <= 4'hf;
                                 end
                             end
                             1: begin
@@ -250,7 +398,7 @@ module spectrum_protocol #(
                                 ascii_state <= 3;
                             end
                             3: begin
-                                ascii_length <= rx_data;
+                                ascii_length <= rx_data[6:0];
                                 ascii_index <= 0;
                                 ascii_crc_calc <= ascii_crc_next(ascii_crc_calc, rx_data);
                                 if (rx_data <= 68)
@@ -263,45 +411,47 @@ module spectrum_protocol #(
                                 if (rx_data == ascii_crc_calc) begin
                                     case (ascii_command)
                                         8'h0A: if (ascii_length == 1) begin
-                                            spectrum_enable <= ascii_payload[0][0];
-                                            config_pending <= 1;
+                                                   ascii_apply_active <= 1;
+                                                   ascii_apply_command <= ascii_command;
+                                                   ascii_apply_length <= ascii_length;
+                                                   ascii_apply_index <= 0;
+                                                   ascii_payload_read_address <= 0;
                                         end
                                         8'h0B: if (ascii_length == 4) begin
-                                            range_low <= {ascii_payload[1], ascii_payload[0]};
-                                            range_high <= {ascii_payload[3], ascii_payload[2]};
-                                            config_pending <= 1;
+                                                   ascii_apply_active <= 1;
+                                                   ascii_apply_command <= ascii_command;
+                                                   ascii_apply_length <= ascii_length;
+                                                   ascii_apply_index <= 0;
+                                                   ascii_payload_read_address <= 0;
                                         end
                                         8'h0C: if (ascii_length == 5) begin
-                                            passband_enable <= ascii_payload[0][0];
-                                            passband_left <= {ascii_payload[2][1:0], ascii_payload[1]};
-                                            passband_right <= {ascii_payload[4][1:0], ascii_payload[3]};
-                                            config_pending <= 1;
+                                                   ascii_apply_active <= 1;
+                                                   ascii_apply_command <= ascii_command;
+                                                   ascii_apply_length <= ascii_length;
+                                                   ascii_apply_index <= 0;
+                                                   ascii_payload_read_address <= 0;
                                         end
                                         8'h0D: if (ascii_length == 5) begin
-                                            notch_enable <= ascii_payload[0][0];
-                                            notch_position <= {ascii_payload[2][1:0], ascii_payload[1]};
-                                            notch_left <= {ascii_payload[2][1:0], ascii_payload[1]};
-                                            notch_right <= {ascii_payload[4][1:0], ascii_payload[3]};
-                                            config_pending <= 1;
+                                                   ascii_apply_active <= 1;
+                                                   ascii_apply_command <= ascii_command;
+                                                   ascii_apply_length <= ascii_length;
+                                                   ascii_apply_index <= 0;
+                                                   ascii_payload_read_address <= 0;
                                         end
                                         8'h0E: if (ascii_length == 5) begin
-                                            contour_enable <= ascii_payload[0][0];
-                                            contour_position <= {ascii_payload[2][1:0], ascii_payload[1]};
-                                            contour_width <= {ascii_payload[4][1:0], ascii_payload[3]};
-                                            config_pending <= 1;
+                                                   ascii_apply_active <= 1;
+                                                   ascii_apply_command <= ascii_command;
+                                                   ascii_apply_length <= ascii_length;
+                                                   ascii_apply_index <= 0;
+                                                   ascii_payload_read_address <= 0;
                                         end
-                                        8'h0F: if (ascii_length == 68) begin
-                                            for (ti = 0; ti < 16; ti = ti + 1) begin
-                                                width_text[127-ti*8-:8] <= ascii_payload[1+ti];
-                                                shift_text[127-ti*8-:8] <= ascii_payload[18+ti];
-                                                notch_text[127-ti*8-:8] <= ascii_payload[35+ti];
-                                                contour_text[127-ti*8-:8] <= ascii_payload[52+ti];
-                                            end
-                                            width_length <= ascii_payload[0][4:0];
-                                            shift_length <= ascii_payload[17][4:0];
-                                            notch_text_length <= ascii_payload[34][4:0];
-                                            contour_text_length <= ascii_payload[51][4:0];
-                                            config_pending <= 1;
+                                        8'h0F: if (ascii_length == 68 &&
+                                                   &ascii_text_lengths_valid) begin
+                                                   ascii_apply_active <= 1;
+                                                   ascii_apply_command <= ascii_command;
+                                                   ascii_apply_length <= ascii_length;
+                                                   ascii_apply_index <= 0;
+                                                   ascii_payload_read_address <= 0;
                                         end
                                         default: ;
                                     endcase
@@ -309,7 +459,14 @@ module spectrum_protocol #(
                                 reset_ascii();
                             end
                             5: begin
-                                ascii_payload[ascii_index] <= rx_data;
+                                if (ascii_index == 0)
+                                    ascii_text_lengths_valid[0] <= rx_data <= 16;
+                                else if (ascii_index == 17)
+                                    ascii_text_lengths_valid[1] <= rx_data <= 16;
+                                else if (ascii_index == 34)
+                                    ascii_text_lengths_valid[2] <= rx_data <= 16;
+                                else if (ascii_index == 51)
+                                    ascii_text_lengths_valid[3] <= rx_data <= 16;
                                 ascii_crc_calc <= ascii_crc_next(ascii_crc_calc, rx_data);
                                 if (ascii_index + 1 == ascii_length)
                                     ascii_state <= 4;

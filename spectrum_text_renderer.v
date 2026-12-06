@@ -25,10 +25,8 @@ module spectrum_text_renderer(
     input wire [4:0] shift_length,
     input wire [4:0] notch_length,
     input wire [4:0] contour_length,
-    input wire [127:0] width_text,
-    input wire [127:0] shift_text,
-    input wire [127:0] notch_text,
-    input wire [127:0] contour_text,
+    input wire [7:0] text_char,
+    output wire [5:0] text_address,
     output reg pixel_on = 0,
     output reg value_pixel_on = 0
 );
@@ -126,6 +124,29 @@ module spectrum_text_renderer(
     reg [3:0] index = 0;
     reg [4:0] area_length = 0;
     reg running = 0;
+    reg [3:0] text_source_area;
+    reg [3:0] text_source_index;
+    reg [5:0] text_address_value;
+    wire prefetch_next_character = running && phase == 4'd1 &&
+        col == 3'd5 && index < area_length - 1'b1;
+    always @* begin
+        text_source_area = start_area != AREA_NONE ? start_area : area;
+        if (start_area != AREA_NONE)
+            text_source_index = 4'd0;
+        else if (prefetch_next_character)
+            text_source_index = index + 1'b1;
+        else
+            text_source_index = index;
+        case (text_source_area)
+            AREA_WIDTH_VALUE: text_address_value = {2'd0, text_source_index};
+            AREA_SHIFT_VALUE: text_address_value = {2'd1, text_source_index};
+            AREA_NOTCH_VALUE: text_address_value = {2'd2, text_source_index};
+            AREA_CONTOUR_VALUE: text_address_value = {2'd3, text_source_index};
+            default: text_address_value = 0;
+        endcase
+    end
+    assign text_address = text_address_value;
+
     always @(posedge clk) begin
         if (reset) begin
             area <= AREA_NONE;
@@ -185,7 +206,7 @@ module spectrum_text_renderer(
                     default: selected_char = 8'h20;
                 endcase
             end
-            AREA_WIDTH_VALUE: selected_char = width_text[127 - (index * 8) -: 8];
+            AREA_WIDTH_VALUE: selected_char = text_char;
             AREA_SHIFT_NAME: begin
                 case (index)
                     0: selected_char = "S";
@@ -196,7 +217,7 @@ module spectrum_text_renderer(
                     default: selected_char = 8'h20;
                 endcase
             end
-            AREA_SHIFT_VALUE: selected_char = shift_text[127 - (index * 8) -: 8];
+            AREA_SHIFT_VALUE: selected_char = text_char;
             AREA_NOTCH_NAME: begin
                 case (index)
                     0: selected_char = "N";
@@ -207,7 +228,7 @@ module spectrum_text_renderer(
                     default: selected_char = 8'h20;
                 endcase
             end
-            AREA_NOTCH_VALUE: selected_char = notch_text[127 - (index * 8) -: 8];
+            AREA_NOTCH_VALUE: selected_char = text_char;
             AREA_CONTOUR_NAME: begin
                 case (index)
                     0: selected_char = "C";
@@ -220,7 +241,7 @@ module spectrum_text_renderer(
                     default: selected_char = 8'h20;
                 endcase
             end
-            AREA_CONTOUR_VALUE: selected_char = contour_text[127 - (index * 8) -: 8];
+            AREA_CONTOUR_VALUE: selected_char = text_char;
             AREA_SCALE0: begin
                 case (index)
                     0, 12: selected_char = "0";

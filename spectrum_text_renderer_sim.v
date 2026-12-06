@@ -15,6 +15,8 @@ module spectrum_text_renderer_sim;
     reg [127:0] shift_text = {16{8'h20}};
     reg [127:0] notch_text = {16{8'h20}};
     reg [127:0] contour_text = {16{8'h20}};
+    reg [7:0] text_char = 8'h20;
+    wire [5:0] text_address;
     wire pixel_on;
     wire value_pixel_on;
     wire [12:0] reference_on;
@@ -23,6 +25,15 @@ module spectrum_text_renderer_sim;
     integer row_index;
 
     always #5 clk = ~clk;
+    always @(posedge clk) begin
+        case (text_address[5:4])
+            2'd0: text_char <= width_text[127 - (text_address[3:0] * 8) -: 8];
+            2'd1: text_char <= shift_text[127 - (text_address[3:0] * 8) -: 8];
+            2'd2: text_char <= notch_text[127 - (text_address[3:0] * 8) -: 8];
+            2'd3: text_char <= contour_text[127 - (text_address[3:0] * 8) -: 8];
+            default: text_char <= 8'h20;
+        endcase
+    end
 
     spectrum_text_renderer dut (
         .clk(clk), .reset(reset),
@@ -36,8 +47,7 @@ module spectrum_text_renderer_sim;
         .contour_label_x(12'd928), .contour_value_x(12'd1020),
         .width_length(width_length), .shift_length(shift_length),
         .notch_length(notch_length), .contour_length(contour_length),
-        .width_text(width_text), .shift_text(shift_text),
-        .notch_text(notch_text), .contour_text(contour_text),
+        .text_char(text_char), .text_address(text_address),
         .pixel_on(pixel_on), .value_pixel_on(value_pixel_on)
     );
 

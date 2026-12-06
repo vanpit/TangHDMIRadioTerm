@@ -228,3 +228,63 @@ zachowana.
 - **Jedna domena zegara piksela** — dalsza znaczna rozbudowa (np. kolejne
   warstwy kompozycji) w końcu ograniczy Fmax; wzorce z `AGENTS.md`
   (liczniki, obliczenia per-linia, wąskie potoki) wyznaczają kierunek.
+
+## 7. Konfiguracja i pamięć tekstów widma
+
+Etap 2 zastąpił bufory 128-bitowych tekstów w ścieżce pikselowej jedną
+adresowaną pamięcią 64 × 8 bitów. `spectrum_text_memory.v` używa jawnych
+prymitywów `RAM16SDP4`; jej zarejestrowane wyjście daje rendererowi jeden
+znak na adres. `spectrum_text_renderer.v` wyprzedza adres o jeden znak na
+granicy komórki 12-pikselowej. Zarejestrowany odczyt zajmuje istniejący etap
+próbkowania znaku, więc nie dodaje cyklu do wyrównania `PIPELINE_DELAY`.
+Test piksel-po-pikselu porównuje współdzielony renderer z 13 rendererami
+referencyjnymi.
+
+Parser A5 również używa jawnej, bankowanej pamięci `RAM16SDP4` dla bufora
+68-bajtowego. Po poprawnym CRC wykonuje sekwencyjne zastosowanie payloadu;
+pełne 68 bajtów mieści się w 88-cyklowej przerwie po ostatnim bajcie UART.
+Niepoprawne długości tekstów 0x0F powyżej 16 są odrzucane przed publikacją.
+Eksperyment z ogólną tablicą pamięci inferowaną przez narzędzie Gowin
+zwiększył liczbę FF i LUT, dlatego nie został zachowany.
+
+Stan roboczy protokołu przyjmuje kolejne poprawne polecenia także podczas
+oczekiwania na ACK, natomiast opublikowany komplet pozostaje stabilny do
+potwierdzenia. Po ACK najnowszy kompletny stan jest publikowany bez utraty
+niezależnych zmian parametrów. Odbiornik pikselowy kopiuje 64 znaki do
+pamięci podczas vblank i zatwierdza teksty, długości, flagi oraz geometrię
+filtrów jednym `spectrum_config_commit`. Gdy czasu w bieżącym vblank brakuje,
+cała konfiguracja pozostaje oczekująca do następnego vblank; layout głównego
+ekranu i logo nadal stosują własne, niezmienione reguły zatwierdzania.
+
+### 7.1 Zmierzony koszt zasobów i timing
+
+Porównanie lokalnego baseline etapu 2 z końcowym raportem Gowin po routingu:
+
+| Zasób | Baseline | Etap 2 | Zmiana |
+|-------|----------|--------|--------|
+| FF | 4930 | 3995 | −935 |
+| LUT | 6829 | 7000 | +171 |
+| ALU | 676 | 663 | −13 |
+| RAM16 | 13 | 31 | +18 |
+| BSRAM | 46/46 | 46/46 | bez zmian |
+
+Raport końcowy podaje `pixel_clk` Fmax **80.375 MHz** dla constraintu
+**74.250 MHz**, z najgorszym setup slackiem **+1.026 ns**. Bitstream został
+wygenerowany z tego builda. Constraint zegara pikselowego pozostał
+niezmieniony. Dostępny build Gowin wykonuje jeden routing; `nextpnr-gowin`
+nie jest zainstalowany, więc porównania wielu seedów nextpnr nie wykonano.
+
+### 7.2 Weryfikacja etapu 2
+
+- `spectrum_sim` — PASS: CRC, pamięć payloadu, długości tekstów, kilka
+  kolejnych ramek 0x0F i konsolidacja zmian podczas oczekiwania na ACK.
+- `spectrum_config_sim` — PASS: konfiguracje przy końcu vblank (ostatni,
+  drugi i trzeci takt), odroczenie do następnej klatki, atomowa zgodność
+  geometrii i tekstów oraz odczyt pierwszego/ostatniego znaku wszystkich
+  parametrów.
+- `spectrum_text_renderer_sim` i `top_sim` — PASS.
+- Pełne `simulate.ps1` zatrzymuje się na istniejącym teście
+  `callsign_protocol_sim` („Blink visible phase was too short”).
+  Niezależny `video_sim` zatrzymuje się na istniejącym sprawdzeniu piksela
+  NOTCH `(640,600)` (odczyt `164d36`, oczekiwane `ff3030`); identyczna
+  rozbieżność występowała przed zmianami etapu 2.

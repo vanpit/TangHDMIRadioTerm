@@ -9,6 +9,7 @@ module video_layout(
     input wire clk,
     input wire reset,
     input wire vblank,
+    input wire spectrum_commit,
     input wire [11:0] h_active,
     input wire [11:0] v_active,
     input wire [4:0] callsign_length,
@@ -104,6 +105,7 @@ module video_layout(
     localparam [11:0] LOGO_CORNER_SIZE = 12'd150;
     localparam [11:0] LOGO_CENTER_SIZE = 12'd600;
     localparam [11:0] BOX_HEIGHT = 12'd160;
+    reg spectrum_enable_committed = 0;
 
     function [11:0] spectrum_x_from_index;
         input [10:0] index;
@@ -235,7 +237,13 @@ module video_layout(
             freq_height <= s2_freq_height;
             alert_left <= s2_alert_left;
             alert_top <= s2_alert_top;
-            spectrum_display_enable <= spectrum_enable && normal_display_enable;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (reset) begin
+            spectrum_enable_committed <= 0;
+            spectrum_display_enable <= 0;
             spectrum_left <= 12'd64;
             spectrum_top <= 12'd584;
             spectrum_height <= 12'd72;
@@ -276,6 +284,20 @@ module video_layout(
             separator_x0 <= 12'd336;
             separator_x1 <= 12'd624;
             separator_x2 <= 12'd912;
+            spectrum_passband_enable <= 0;
+            passband_x_left <= 12'd64;
+            passband_x_right <= 12'd1216;
+            spectrum_notch_enable <= 0;
+            notch_x <= 12'd640;
+            notch_x_left <= 12'd634;
+            notch_x_right <= 12'd646;
+            spectrum_contour_enable <= 0;
+            contour_x <= 12'd640;
+            contour_x_left <= 12'd608;
+            contour_x_right <= 12'd672;
+        end else if (spectrum_commit) begin
+            spectrum_enable_committed <= spectrum_enable;
+            spectrum_display_enable <= spectrum_enable && normal_display_enable;
             spectrum_passband_enable <= passband_enable;
             passband_x_left <= spectrum_x_from_index({1'b0, passband_left});
             passband_x_right <= spectrum_x_from_index({1'b0, passband_right});
@@ -287,6 +309,9 @@ module video_layout(
             contour_x <= spectrum_x_from_index({1'b0, contour_position});
             contour_x_left <= spectrum_x_from_index(contour_low_index);
             contour_x_right <= spectrum_x_from_index(contour_high_index);
+        end else if (vblank) begin
+            spectrum_display_enable <=
+                spectrum_enable_committed && normal_display_enable;
         end
     end
 endmodule
