@@ -16,6 +16,7 @@ module callsign_protocol_sim;
     wire [4:0] alert_length;
     wire [23:0] alert_color;
     wire alert_blink, alert_phase;
+    integer blink_cycles_remaining;
 
     always #5 clk = ~clk;
 
@@ -160,7 +161,12 @@ module callsign_protocol_sim;
         send_frame(128'h12A55601000000000000000000000000, 4, 8'h08, 0);
         if (alert_color !== 24'h12a556 || alert_blink !== 1 || alert_phase !== 1)
             $fatal(1, "Alert style was not accepted");
-        repeat (999) @(posedge clk);
+        // The UART task returns after the receiver already accepted the CRC,
+        // so measure the remaining phase from the protocol's live counter.
+        blink_cycles_remaining = 1000 - dut.blink_count;
+        if (blink_cycles_remaining < 1)
+            $fatal(1, "Blink counter was outside its visible phase");
+        repeat (blink_cycles_remaining - 1) @(posedge clk);
         #1;
         if (alert_phase !== 1)
             $fatal(1, "Blink visible phase was too short");

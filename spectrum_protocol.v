@@ -295,7 +295,7 @@ module spectrum_protocol #(
         config_ack_sync <= config_ack_meta;
         if (config_inflight && config_ack_sync == config_toggle) begin
             config_inflight <= 0;
-        end else if (!config_inflight && config_pending) begin
+        end else if (!config_inflight && config_pending && !ascii_apply_active) begin
             spectrum_enable <= spectrum_enable_work;
             range_low <= range_low_work;
             range_high <= range_high_work;

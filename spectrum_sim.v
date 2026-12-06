@@ -128,6 +128,36 @@ module spectrum_sim;
     reg [7:0] ascii_test_crc;
     reg [127:0] saved_width_text;
     integer text_index;
+    reg ack_injection_enabled = 0;
+    integer ack_injection_index = -1;
+    reg observed_config_toggle = 0;
+    reg apply_active_before_edge = 0;
+
+    always @(negedge clk) begin
+        if (ack_injection_enabled && protocol.ascii_apply_active &&
+            protocol.ascii_apply_index == ack_injection_index) begin
+            config_ack_toggle = config_toggle;
+            ack_injection_enabled = 0;
+        end
+    end
+
+    always @(posedge clk) begin
+        #1;
+        if (config_toggle !== observed_config_toggle) begin
+            if (protocol.ascii_apply_active || apply_active_before_edge)
+                $fatal(1, "Configuration was published during partial A5 application");
+            if (width_text !== protocol.width_text_work ||
+                shift_text !== protocol.shift_text_work ||
+                notch_text !== protocol.notch_text_work ||
+                contour_text !== protocol.contour_text_work ||
+                range_low !== protocol.range_low_work ||
+                range_high !== protocol.range_high_work ||
+                passband_enable !== protocol.passband_enable_work)
+                $fatal(1, "Published configuration did not match one complete working state");
+            observed_config_toggle = config_toggle;
+        end
+        apply_active_before_edge = protocol.ascii_apply_active;
+    end
 
     function [15:0] crc16_byte;
         input [15:0] crc;
@@ -217,6 +247,100 @@ module spectrum_sim;
             send_uart_byte(frame_crc ^ (corrupt_crc ? 8'h01 : 8'h00));
             if (protocol.ascii_apply_active)
                 $fatal(1, "ASCII payload application exceeded the byte interval");
+        end
+    endtask
+
+    task send_ascii_command_to_apply;
+        input [7:0] command;
+        input integer length;
+        input integer corrupt_crc;
+        integer byte_index;
+        reg [7:0] frame_crc;
+        begin
+            frame_crc = crc8_byte(0, 8'h01);
+            frame_crc = crc8_byte(frame_crc, command);
+            frame_crc = crc8_byte(frame_crc, length[7:0]);
+            send_uart_byte(8'hA5);
+            send_uart_byte(8'h01);
+            send_uart_byte(command);
+            send_uart_byte(length[7:0]);
+            for (byte_index = 0; byte_index < length; byte_index = byte_index + 1) begin
+                frame_crc = crc8_byte(frame_crc, ascii_test_payload[byte_index]);
+                send_uart_byte(ascii_test_payload[byte_index]);
+            end
+            send_byte(frame_crc ^ (corrupt_crc ? 8'h01 : 8'h00));
+        end
+    endtask
+
+    task set_range_payload;
+        input [15:0] low_value;
+        input [15:0] high_value;
+        begin
+            ascii_test_payload[0] = low_value[7:0];
+            ascii_test_payload[1] = low_value[15:8];
+            ascii_test_payload[2] = high_value[7:0];
+            ascii_test_payload[3] = high_value[15:8];
+        end
+    endtask
+
+    task run_apply_ack_case;
+        input integer ack_index;
+        input integer ack_after_apply;
+        input [7:0] text_tag;
+        integer wait_cycles;
+        reg [15:0] expected_low;
+        reg [15:0] expected_high;
+        begin
+            expected_low = 16'h3000 + text_tag;
+            expected_high = 16'h5000 + text_tag;
+
+            set_range_payload(16'h1111, 16'h2222);
+            send_ascii_command(8'h0B, 4, 0);
+            if (!protocol.config_inflight || protocol.config_pending)
+                $fatal(1, "Test setup did not publish its in-flight configuration");
+
+            set_range_payload(expected_low, expected_high);
+            send_ascii_command(8'h0B, 4, 0);
+            if (!protocol.config_inflight || !protocol.config_pending)
+                $fatal(1, "Test setup did not queue a newer complete configuration");
+
+            prepare_text_command(text_tag, 16, 16, 16, 16);
+            if (!ack_after_apply) begin
+                ack_injection_index = ack_index;
+                ack_injection_enabled = 1;
+            end
+            send_ascii_command_to_apply(8'h0F, 68, 0);
+
+            if (ack_after_apply) begin
+                while (protocol.ascii_apply_active) @(negedge clk);
+                config_ack_toggle = config_toggle;
+            end else begin
+                for (wait_cycles = 0;
+                     wait_cycles < 100 && ack_injection_enabled;
+                     wait_cycles = wait_cycles + 1)
+                    @(negedge clk);
+                if (ack_injection_enabled)
+                    $fatal(1, "ACK was not injected at the requested apply index");
+            end
+
+            for (wait_cycles = 0;
+                 wait_cycles < 200 &&
+                    (width_text[127 -: 8] !== text_tag ||
+                     protocol.config_inflight == 0);
+                 wait_cycles = wait_cycles + 1) begin
+                @(posedge clk);
+                #1;
+            end
+            if (width_text[127 -: 8] !== text_tag ||
+                width_text[7:0] !== text_tag + 8'd15 ||
+                width_length !== 16 || range_low !== expected_low ||
+                range_high !== expected_high || !protocol.config_inflight ||
+                protocol.config_pending || protocol.ascii_apply_active)
+                $fatal(1, "Latest complete state was not published after ACK/apply race");
+
+            acknowledge_config;
+            if (protocol.config_inflight || protocol.config_pending)
+                $fatal(1, "ACK/apply race did not settle to an idle mailbox");
         end
     endtask
 
@@ -625,7 +749,15 @@ module spectrum_sim;
                    passband_left, passband_right);
         acknowledge_config;
 
-        $display("PASS: spectrum buffer, COBS integrity, A5 payload sequencing/CRC/lengths and bank ACK");
+        run_apply_ack_case(0, 0, 8'hA0);
+        run_apply_ack_case(30, 0, 8'hB0);
+        // ACK synchronization releases inflight at index 66; the old publisher
+        // then collided with the final payload byte at index 67.
+        run_apply_ack_case(64, 0, 8'hC0);
+        run_apply_ack_case(65, 0, 8'hD0);
+        run_apply_ack_case(0, 1, 8'hE0);
+
+        $display("PASS: spectrum buffer, COBS/A5 integrity, ACK/apply races and configuration coalescing");
         $finish;
     end
 endmodule

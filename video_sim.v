@@ -119,7 +119,9 @@ module video_sim;
             dut.timing.y = py;
             dut.timing.x = 0;
             while (dut.timing.x != px) @(posedge clk);
-            repeat (PIPE) @(posedge clk);
+            // The loop exits one edge after x advanced to px; x_next==px was
+            // sampled on that prior edge, leaving only PIPE-1 output cycles.
+            repeat (PIPE - 1) @(posedge clk);
             #1;
             if (rgb !== expected)
                 $fatal(1, "%0s: rgb=%h expected=%h at (%0d,%0d)",
@@ -393,6 +395,8 @@ module video_sim;
         contour_enable = 1;
         contour_position = 5;
         contour_width = 64;
+        spectrum_amplitude = 0;
+        spectrum_fresh_frame = 1;
         width_text = 128'h332E30206B487A202020202020202020;
         width_length = 7;
         spectrum_config_toggle = 1;
@@ -417,13 +421,16 @@ module video_sim;
         commit_layout;
         if (!dut.layout.spectrum_display_enable)
             $fatal(1, "Spectrum section did not enable on the normal screen");
-        sample_pixel(12'd64, 12'd684, 24'h7FAFC8,
+        sample_pixel(12'd65, 12'd684, 24'h7FAFC8,
                      "Filter label was not rendered on the normal screen");
-        sample_pixel(12'd132, 12'd684, 24'hE4EEF8,
+        sample_pixel(12'd133, 12'd684, 24'hE4EEF8,
                      "Filter value color was not rendered on the normal screen");
         sample_pixel(12'd640, 12'd600, 24'hFF3030,
                      "Notch center was not rendered at its mapped position");
-        sample_pixel(12'd700, 12'd600, 24'h123A32,
+        sample_pixel(12'd700, 12'd600, 24'h164D36,
+                     "Passband background was not rendered at its mapped position");
+        spectrum_amplitude = 8'd255;
+        sample_pixel(12'd700, 12'd600, 24'h206C65,
                      "Passband fill was not rendered at its mapped position");
         sample_pixel(12'd1214, 12'd600, 24'hFF3030,
                      "Notch right edge was not rendered at its mapped position");
