@@ -283,8 +283,39 @@ nie jest zainstalowany, więc porównania wielu seedów nextpnr nie wykonano.
   geometrii i tekstów oraz odczyt pierwszego/ostatniego znaku wszystkich
   parametrów.
 - `spectrum_text_renderer_sim` i `top_sim` — PASS.
-- Pełne `simulate.ps1` zatrzymuje się na istniejącym teście
-  `callsign_protocol_sim` („Blink visible phase was too short”).
-  Niezależny `video_sim` zatrzymuje się na istniejącym sprawdzeniu piksela
-  NOTCH `(640,600)` (odczyt `164d36`, oczekiwane `ff3030`); identyczna
-  rozbieżność występowała przed zmianami etapu 2.
+- `callsign_protocol_sim`, `video_sim` i `edid_reader_sim` — PASS.
+- Aktualny skrypt `simulate.ps1` uruchamia wszystkie 10 testów bazowych.
+
+## 8. Audyt infrastruktury zegarowej i CDC (etap 4A)
+
+W etapie 4A przeprowadzono audyt bez zmian RTL, SDC, CST i konfiguracji PLL.
+Pełna dokumentacja znajduje się w
+[clock-cdc-audit.md](clock-cdc-audit.md).
+
+Wyniki architektoniczne nie zmieniają potoku wideo ani `PIPELINE_DELAY`:
+
+- rzeczywiste domeny to 27 MHz `clk`, 371.250 MHz `serial_clk` i 74.250 MHz
+  `pixel_clk`;
+- `pixel_clk` pochodzi ze sprzętowego `CLKDIV` po serial clock z `rPLL`;
+- TMDS pozostaje dwustopniowy i trzy kanały zachowują wspólne opóźnienie;
+- `picture/line_start_Z` jest kombinacyjnym strobem linii, nie generatorem
+  zegara i może poprawnie korzystać z PRIMARY;
+- ostrzeżenie PR1014 dotyczące `clk_d` dotyczy nazwy wewnętrznej netu
+  wyjścia `CLKDIV`; brakuje dowodu rzeczywistego błędu routingu;
+- główny deficyt to niekompletna analiza SDC: brak generated clock,
+  clock uncertainty, ograniczeń CDC i formalnych ograniczeń serial clock;
+- transfer konfiguracji widma ma poprawny toggle/ACK oraz atomowy snapshot
+  konfiguracji i kopię 64 znaków w vblank;
+- callsign/frequency/alert/colors są szerokimi sygnałami asynchronicznego
+  miejsca, które wchodzą do 74.250 MHz bez synchronizatora/handshake.
+  To wymaga formalnej dalszej weryfikacji przed deklaracją kompletnego CDC;
+- reset wynikający bezpośrednio z PLL `LOCK` nie ma osobnego synchronizatora
+  zwalniania i powinien zostać zweryfikowany przy utracie oraz ponownym
+  uzyskaniu LOCK.
+
+Etap 4B.0 przywrócił działanie Icarus przez lokalny prefiks PATH w
+`simulate.ps1`. Etap 4B.1 dodaje toggle/ACK dla konfiguracji głównego ekranu
+i dedykowany test `main_config_cdc_sim`. Etap 4B.3 dodaje dwustopniowe
+zwalnianie resetu logiki pikselowej, zachowując bezpośredni reset sprzętowych
+CLKDIV i OSER10. Nowe ograniczenia SDC nie zostały dodane bez potwierdzonej
+obsługi przez Gowin.

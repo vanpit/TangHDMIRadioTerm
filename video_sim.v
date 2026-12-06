@@ -62,6 +62,8 @@ module video_sim;
         .frequency_color(frequency_color),
         .alert(alert), .alert_length(alert_length),
         .alert_color(alert_color), .alert_phase(alert_phase),
+        .main_config_toggle(1'b0),
+        .main_config_ack_toggle(),
         .packet_ready_toggle(packet_ready_toggle),
         .packet_ack_toggle(packet_ack_toggle),
         .spectrum_read_bank(spectrum_read_bank),

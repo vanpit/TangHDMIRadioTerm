@@ -26,6 +26,19 @@ module top #(
     wire [4:0] alert_length;
     wire [23:0] alert_color;
     wire alert_blink, alert_phase;
+    wire main_config_update_toggle;
+    reg main_config_toggle = 0;
+    wire main_config_ack_toggle;
+    reg [127:0] main_callsign = {16{8'h20}};
+    reg [4:0] main_callsign_length = 0;
+    reg [127:0] main_callsign_colors = {16{8'hff}};
+    reg [127:0] main_frequency = {16{8'h20}};
+    reg [4:0] main_frequency_length = 0;
+    reg [23:0] main_frequency_color = 24'h4080ff;
+    reg [127:0] main_alert = {16{8'h20}};
+    reg [4:0] main_alert_length = 0;
+    reg [23:0] main_alert_color = 24'hff0000;
+    reg main_alert_blink = 0;
     wire spectrum_packet_ready_toggle;
     wire spectrum_packet_ack_toggle;
     wire [0:0] spectrum_write_bank;
@@ -72,8 +85,63 @@ module top #(
         .frequency_color(frequency_color),
         .alert(alert), .alert_length(alert_length),
         .alert_color(alert_color), .alert_blink(alert_blink),
-        .alert_phase(alert_phase)
+        .alert_phase(alert_phase),
+        .config_update_toggle(main_config_update_toggle)
     );
+
+    reg main_config_update_seen = 0;
+    reg main_config_pending = 0;
+    reg main_config_inflight = 0;
+    reg main_config_ack_meta = 0;
+    reg main_config_ack_sync = 0;
+    reg [127:0] main_callsign_work = {16{8'h20}};
+    reg [4:0] main_callsign_length_work = 0;
+    reg [127:0] main_callsign_colors_work = {16{8'hff}};
+    reg [127:0] main_frequency_work = {16{8'h20}};
+    reg [4:0] main_frequency_length_work = 0;
+    reg [23:0] main_frequency_color_work = 24'h4080ff;
+    reg [127:0] main_alert_work = {16{8'h20}};
+    reg [4:0] main_alert_length_work = 0;
+    reg [23:0] main_alert_color_work = 24'hff0000;
+    reg main_alert_blink_work = 0;
+
+    always @(posedge clk) begin
+        main_config_ack_meta <= main_config_ack_toggle;
+        main_config_ack_sync <= main_config_ack_meta;
+
+        if (main_config_update_seen != main_config_update_toggle) begin
+            main_config_update_seen <= main_config_update_toggle;
+            main_callsign_work <= callsign;
+            main_callsign_length_work <= callsign_length;
+            main_callsign_colors_work <= callsign_colors;
+            main_frequency_work <= frequency;
+            main_frequency_length_work <= frequency_length;
+            main_frequency_color_work <= frequency_color;
+            main_alert_work <= alert;
+            main_alert_length_work <= alert_length;
+            main_alert_color_work <= alert_color;
+            main_alert_blink_work <= alert_blink;
+            main_config_pending <= 1;
+        end
+
+        if (main_config_inflight && main_config_ack_sync == main_config_toggle) begin
+            main_config_inflight <= 0;
+        end else if (!main_config_inflight && main_config_pending) begin
+            main_callsign <= main_callsign_work;
+            main_callsign_length <= main_callsign_length_work;
+            main_callsign_colors <= main_callsign_colors_work;
+            main_frequency <= main_frequency_work;
+            main_frequency_length <= main_frequency_length_work;
+            main_frequency_color <= main_frequency_color_work;
+            main_alert <= main_alert_work;
+            main_alert_length <= main_alert_length_work;
+            main_alert_color <= main_alert_color_work;
+            main_alert_blink <= main_alert_blink_work;
+            main_config_toggle <= ~main_config_toggle;
+            main_config_pending <= 0;
+            main_config_inflight <= 1;
+        end
+    end
 
     spectrum_protocol spectrum (
         .clk(clk), .rx_data(received_byte), .rx_valid(received_valid),
@@ -117,7 +185,14 @@ module top #(
         .clk(clk), .request(identify_request), .tx(uart_tx)
     );
 
-    wire pixel_reset = !locked;
+    wire pixel_reset_async = !locked;
+    reg pixel_reset_sync0 = 1'b1;
+    reg pixel_reset_sync1 = 1'b1;
+    always @(posedge pixel_clk) begin
+        pixel_reset_sync0 <= pixel_reset_async;
+        pixel_reset_sync1 <= pixel_reset_sync0;
+    end
+    wire pixel_reset = pixel_reset_sync1;
 
     rPLL #(
         .FCLKIN("27"),
@@ -130,7 +205,7 @@ module top #(
         .PSDA(4'b0), .DUTYDA(4'b0), .FDLY(4'b0)
     );
     CLKDIV #(.DIV_MODE("5"), .GSREN("false")) divider (
-        .HCLKIN(serial_clk), .RESETN(!pixel_reset), .CALIB(1'b1),
+        .HCLKIN(serial_clk), .RESETN(!pixel_reset_async), .CALIB(1'b1),
         .CLKOUT(pixel_clk)
     );
 
@@ -144,12 +219,14 @@ module top #(
         .v_active(12'd720), .v_total(12'd750),
         .v_sync_start(12'd725), .v_sync_end(12'd730),
         .v_sync_positive(1'b1),
-        .callsign(callsign), .callsign_length(callsign_length),
-        .callsign_colors(callsign_colors),
-        .frequency(frequency), .frequency_length(frequency_length),
-        .frequency_color(frequency_color),
-        .alert(alert), .alert_length(alert_length),
-        .alert_color(alert_color), .alert_phase(alert_phase),
+        .callsign(main_callsign), .callsign_length(main_callsign_length),
+        .callsign_colors(main_callsign_colors),
+        .frequency(main_frequency), .frequency_length(main_frequency_length),
+        .frequency_color(main_frequency_color),
+        .alert(main_alert), .alert_length(main_alert_length),
+        .alert_color(main_alert_color), .alert_phase(alert_phase),
+        .main_config_toggle(main_config_toggle),
+        .main_config_ack_toggle(main_config_ack_toggle),
         .packet_ready_toggle(spectrum_packet_ready_toggle),
         .packet_ack_toggle(spectrum_packet_ack_toggle),
         .spectrum_read_bank(spectrum_read_bank),
@@ -183,7 +260,7 @@ module top #(
     genvar i;
     generate for (i = 0; i < 3; i = i + 1) begin: lanes
         OSER10 serializer (
-            .PCLK(pixel_clk), .FCLK(serial_clk), .RESET(pixel_reset),
+            .PCLK(pixel_clk), .FCLK(serial_clk), .RESET(pixel_reset_async),
             .D0(symbols[i][0]), .D1(symbols[i][1]),
             .D2(symbols[i][2]), .D3(symbols[i][3]),
             .D4(symbols[i][4]), .D5(symbols[i][5]),

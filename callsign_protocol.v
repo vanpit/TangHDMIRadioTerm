@@ -17,7 +17,8 @@ module callsign_protocol #(
     output reg [4:0] alert_length = 0,
     output reg [23:0] alert_color = 24'hff0000,
     output reg alert_blink = 1'b0,
-    output reg alert_phase = 1'b1
+    output reg alert_phase = 1'b1,
+    output reg config_update_toggle = 1'b0
 );
     localparam [2:0] WAIT_SOF = 3'd0;
     localparam [2:0] READ_VERSION = 3'd1;
@@ -173,6 +174,7 @@ module callsign_protocol #(
                                         callsign[127 - (i * 8) -: 8] <= payload[i];
                                 end
                                 callsign_length <= payload_length[4:0];
+                                config_update_toggle <= ~config_update_toggle;
                             end
                             SET_FREQUENCY: begin
                                 frequency <= {16{8'h20}};
@@ -181,6 +183,7 @@ module callsign_protocol #(
                                         frequency[127 - (i * 8) -: 8] <= payload[i];
                                 end
                                 frequency_length <= payload_length[4:0];
+                                config_update_toggle <= ~config_update_toggle;
                             end
                             SET_ALERT: begin
                                 alert <= {16{8'h20}};
@@ -191,6 +194,7 @@ module callsign_protocol #(
                                 alert_length <= payload_length[4:0];
                                 blink_count <= 0;
                                 alert_phase <= 1'b1;
+                                config_update_toggle <= ~config_update_toggle;
                             end
                             SET_CALLSIGN_COLORS: begin
                                 if (payload_length == callsign_length && callsign_length != 0) begin
@@ -198,11 +202,14 @@ module callsign_protocol #(
                                         if (i < payload_length)
                                             callsign_colors[127 - (i * 8) -: 8] <= payload[i];
                                     end
+                                    config_update_toggle <= ~config_update_toggle;
                                 end
                             end
                             SET_FREQUENCY_COLOR: begin
-                                if (payload_length == 3)
+                                if (payload_length == 3) begin
                                     frequency_color <= {payload[0], payload[1], payload[2]};
+                                    config_update_toggle <= ~config_update_toggle;
+                                end
                             end
                             SET_ALERT_STYLE: begin
                                 if (payload_length == 4 && (payload[3] == 0 || payload[3] == 1)) begin
@@ -210,6 +217,7 @@ module callsign_protocol #(
                                     alert_blink <= payload[3][0];
                                     blink_count <= 0;
                                     alert_phase <= 1'b1;
+                                    config_update_toggle <= ~config_update_toggle;
                                 end
                             end
                             CLEAR_ALERT: begin
@@ -217,11 +225,13 @@ module callsign_protocol #(
                                 alert_length <= 0;
                                 blink_count <= 0;
                                 alert_phase <= 1'b1;
+                                config_update_toggle <= ~config_update_toggle;
                             end
                             CLEAR_ENTRY: begin
                                 callsign <= {16{8'h20}};
                                 callsign_length <= 0;
                                 callsign_colors <= {16{8'hff}};
+                                config_update_toggle <= ~config_update_toggle;
                                 frequency <= {16{8'h20}};
                                 frequency_length <= 0;
                                 frequency_color <= 24'h4080ff;

@@ -5,6 +5,10 @@ foreach ($tool in @('iverilog', 'vvp')) {
         throw "Missing $tool. Install Icarus Verilog or use OSS CAD Suite."
     }
 }
+$IverilogCommand = Get-Command 'iverilog.exe' -ErrorAction Stop
+$IverilogBin = Split-Path -Parent $IverilogCommand.Source
+$IverilogLib = Join-Path (Split-Path -Parent $IverilogBin) 'lib'
+$env:PATH = "$IverilogBin;$IverilogLib;$env:PATH"
 New-Item -ItemType Directory -Force build | Out-Null
 
 $simulations = @(
@@ -18,6 +22,7 @@ $simulations = @(
     @{ Top = 'spectrum_sim'; Files = @('spectrum_sim.v', 'spectrum_protocol.v', 'spectrum_payload_memory.v', 'spectrum_buffer.v', 'spectrum_renderer.v', 'gowin_ram16_sim_model.v') },
     @{ Top = 'top_sim'; Files = @('top_sim.v', 'top.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'spectrum_text_renderer.v', 'spectrum_text_memory.v', 'spectrum_payload_memory.v', 'gowin_ram16_sim_model.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v', 'spectrum_buffer.v', 'spectrum_protocol.v', 'tmds.v', 'uart_rx.v', 'uart_tx.v', 'device_id_response.v', 'uart_activity_led.v', 'callsign_protocol.v') },
     @{ Top = 'edid_reader_sim'; Files = @('edid_reader_sim.v', 'edid_reader.v') }
+    @{ Top = 'main_config_cdc_sim'; Files = @('main_config_cdc_sim.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'spectrum_text_renderer.v', 'spectrum_text_memory.v', 'gowin_ram16_sim_model.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v') }
 )
 foreach ($simulation in $simulations) {
     $output = "build\$($simulation.Top).vvp"

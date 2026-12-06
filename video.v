@@ -33,6 +33,8 @@ module video #(
     input wire [4:0] alert_length,
     input wire [23:0] alert_color,
     input wire alert_phase,
+    input wire main_config_toggle,
+    output reg main_config_ack_toggle = 0,
     input wire packet_ready_toggle,
     output reg packet_ack_toggle = 0,
     output reg [0:0] spectrum_read_bank = 0,
@@ -108,6 +110,30 @@ module video #(
     wire [11:0] width_label_x, width_value_x, shift_label_x, shift_value_x;
     wire [11:0] notch_label_x, notch_value_x, contour_label_x, contour_value_x;
     wire [11:0] separator_x0, separator_x1, separator_x2;
+    reg main_config_meta = 0;
+    reg main_config_sync = 0;
+    reg main_config_seen = 0;
+    reg main_config_pending_pixel = 0;
+    reg [1:0] main_config_age = 0;
+    reg [127:0] callsign_snapshot = {16{8'h20}};
+    reg [4:0] callsign_length_snapshot = 0;
+    reg [127:0] callsign_colors_snapshot = {16{8'hff}};
+    reg [127:0] frequency_snapshot = {16{8'h20}};
+    reg [4:0] frequency_length_snapshot = 0;
+    reg [23:0] frequency_color_snapshot = 24'h4080ff;
+    reg [127:0] alert_snapshot = {16{8'h20}};
+    reg [4:0] alert_length_snapshot = 0;
+    reg [23:0] alert_color_snapshot = 24'hff0000;
+    reg [127:0] callsign_pixel = {16{8'h20}};
+    reg [4:0] callsign_length_pixel = 0;
+    reg [127:0] callsign_colors_pixel = {16{8'hff}};
+    reg [127:0] frequency_pixel = {16{8'h20}};
+    reg [4:0] frequency_length_pixel = 0;
+    reg [23:0] frequency_color_pixel = 24'h4080ff;
+    reg [127:0] alert_pixel = {16{8'h20}};
+    reg [4:0] alert_length_pixel = 0;
+    reg [23:0] alert_color_pixel = 24'hff0000;
+    wire main_config_present = main_config_seen != 0 || main_config_sync != 0;
     reg spectrum_config_meta = 0;
     reg spectrum_config_sync = 0;
     reg spectrum_config_seen = 0;
@@ -190,6 +216,80 @@ module video #(
 
     always @(posedge clk) begin
         if (reset) begin
+            main_config_meta <= 0;
+            main_config_sync <= 0;
+            main_config_seen <= 0;
+            main_config_ack_toggle <= 0;
+            main_config_pending_pixel <= 0;
+            main_config_age <= 0;
+            callsign_snapshot <= callsign;
+            callsign_length_snapshot <= callsign_length;
+            callsign_colors_snapshot <= callsign_colors;
+            frequency_snapshot <= frequency;
+            frequency_length_snapshot <= frequency_length;
+            frequency_color_snapshot <= frequency_color;
+            alert_snapshot <= alert;
+            alert_length_snapshot <= alert_length;
+            alert_color_snapshot <= alert_color;
+            callsign_pixel <= callsign;
+            callsign_length_pixel <= callsign_length;
+            callsign_colors_pixel <= callsign_colors;
+            frequency_pixel <= frequency;
+            frequency_length_pixel <= frequency_length;
+            frequency_color_pixel <= frequency_color;
+            alert_pixel <= alert;
+            alert_length_pixel <= alert_length;
+            alert_color_pixel <= alert_color;
+        end else begin
+            main_config_meta <= main_config_toggle;
+            main_config_sync <= main_config_meta;
+            if (!main_config_seen && !main_config_sync) begin
+                callsign_pixel <= callsign;
+                callsign_length_pixel <= callsign_length;
+                callsign_colors_pixel <= callsign_colors;
+                frequency_pixel <= frequency;
+                frequency_length_pixel <= frequency_length;
+                frequency_color_pixel <= frequency_color;
+                alert_pixel <= alert;
+                alert_length_pixel <= alert_length;
+                alert_color_pixel <= alert_color;
+            end
+            if (main_config_sync != main_config_seen) begin
+                main_config_seen <= main_config_sync;
+                callsign_snapshot <= callsign;
+                callsign_length_snapshot <= callsign_length;
+                callsign_colors_snapshot <= callsign_colors;
+                frequency_snapshot <= frequency;
+                frequency_length_snapshot <= frequency_length;
+                frequency_color_snapshot <= frequency_color;
+                alert_snapshot <= alert;
+                alert_length_snapshot <= alert_length;
+                alert_color_snapshot <= alert_color;
+                main_config_pending_pixel <= 1;
+                main_config_age <= 0;
+            end else if (main_config_pending_pixel) begin
+                if (main_config_age != 2'd2)
+                    main_config_age <= main_config_age + 1'b1;
+                if (vblank && main_config_age == 2'd2) begin
+                    callsign_pixel <= callsign_snapshot;
+                    callsign_length_pixel <= callsign_length_snapshot;
+                    callsign_colors_pixel <= callsign_colors_snapshot;
+                    frequency_pixel <= frequency_snapshot;
+                    frequency_length_pixel <= frequency_length_snapshot;
+                    frequency_color_pixel <= frequency_color_snapshot;
+                    alert_pixel <= alert_snapshot;
+                    alert_length_pixel <= alert_length_snapshot;
+                    alert_color_pixel <= alert_color_snapshot;
+                    main_config_ack_toggle <= main_config_sync;
+                    main_config_pending_pixel <= 0;
+                    main_config_age <= 0;
+                end
+            end
+        end
+    end
+
+    always @(posedge clk) begin
+        if (reset) begin
             spectrum_config_meta <= 0;
             spectrum_config_sync <= 0;
             spectrum_config_seen <= 0;
@@ -247,7 +347,8 @@ module video #(
                     spectrum_config_pending_pixel <= 0;
                 end
             end
-            normal_mode_meta <= callsign_length != 0;
+            normal_mode_meta <= (main_config_present ?
+                                callsign_length_snapshot : callsign_length) != 0;
             normal_mode_sync <= normal_mode_meta;
         end
     end
@@ -262,9 +363,12 @@ module video #(
         .clk(clk), .reset(reset), .vblank(vblank),
         .spectrum_commit(spectrum_config_commit),
         .h_active(h_active), .v_active(v_active),
-        .callsign_length(callsign_length),
-        .frequency_length(frequency_length),
-        .alert_length(alert_length),
+        .callsign_length(main_config_present ? callsign_length_snapshot :
+                                          callsign_length),
+        .frequency_length(main_config_present ? frequency_length_snapshot :
+                                          frequency_length),
+        .alert_length(main_config_present ? alert_length_snapshot :
+                                          alert_length),
         .spectrum_enable(spectrum_enable_snapshot),
         .normal_display_enable(normal_mode_sync),
         .passband_enable(passband_enable_snapshot),
@@ -323,7 +427,8 @@ module video #(
         .scale16(font_scale_16),
         .left(text_left), .top(text_top), .height(glyph_height),
         .length(text_length),
-        .text(callsign), .colors(callsign_colors),
+        .text(main_config_present ? callsign_pixel : callsign),
+        .colors(main_config_present ? callsign_colors_pixel : callsign_colors),
         .pixel_on(text_on_s2), .color(text_color_s2)
     );
 
@@ -336,7 +441,8 @@ module video #(
         .scale16(font_scale_16),
         .left(freq_left), .top(freq_top), .height(freq_height),
         .length(freq_length),
-        .text(frequency), .colors({16{8'hff}}),
+        .text(main_config_present ? frequency_pixel : frequency),
+        .colors({16{8'hff}}),
         .pixel_on(freq_on_s2), .color()
     );
 
@@ -349,7 +455,8 @@ module video #(
         .scale16(font_scale_16),
         .left(alert_left), .top(alert_top), .height(freq_height),
         .length(alert_text_length),
-        .text(alert), .colors({16{8'hff}}),
+        .text(main_config_present ? alert_pixel : alert),
+        .colors({16{8'hff}}),
         .pixel_on(alert_on_s2), .color()
     );
 
@@ -597,8 +704,10 @@ module video #(
             text_color_d[3] <= text_color_s2;
             for (i = 4; i <= N - 1; i = i + 1)
                 text_color_d[i] <= text_color_d[i-1];
-            freq_color_d[1] <= frequency_color;
-            alert_color_d[1] <= alert_color;
+            freq_color_d[1] <= main_config_present ? frequency_color_pixel :
+                                                       frequency_color;
+            alert_color_d[1] <= main_config_present ? alert_color_pixel :
+                                                       alert_color;
             for (i = 2; i <= N - 1; i = i + 1) begin
                 freq_color_d[i] <= freq_color_d[i-1];
                 alert_color_d[i] <= alert_color_d[i-1];

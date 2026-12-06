@@ -72,12 +72,16 @@ z refaktoryzacji architektury renderera HDMI opisanej w
   & $ProgrammerCli --scan-cables F
   ```
 
+- Znana lokalizacja bieżącego środowiska testowego: `168225`.
+  Po każdym skanie traktuj ją jako bieżącą wartość dozwoloną do użycia,
+  ale nadal sprawdzaj aktualną lokalizację i identyfikuj płytkę przed zapisem:
+
 - Dla kabla `USB Debugger A` użyj `--cable-index 4`. Przed zapisem potwierdź
   układ i ID przez skan urządzeń, podstawiając lokalizację z poprzedniego
   polecenia:
 
   ```powershell
-  $UsbLocation = 12345
+  $UsbLocation = 168225
   & $ProgrammerCli --scan --cable-index 4 --location $UsbLocation
   ```
 

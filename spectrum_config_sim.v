@@ -49,6 +49,8 @@ module spectrum_config_sim;
         .frequency_color(24'd0),
         .alert(128'd0), .alert_length(5'd0),
         .alert_color(24'd0), .alert_phase(1'b0),
+        .main_config_toggle(1'b0),
+        .main_config_ack_toggle(),
         .packet_ready_toggle(1'b0), .packet_ack_toggle(),
         .spectrum_read_bank(spectrum_read_bank),
         .spectrum_config_toggle(spectrum_config_toggle),
