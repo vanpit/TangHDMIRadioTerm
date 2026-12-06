@@ -415,6 +415,8 @@ module video_sim;
             $fatal(1, "Spectrum section did not enable on the normal screen");
         sample_pixel(12'd64, 12'd684, 24'h7FAFC8,
                      "Filter label was not rendered on the normal screen");
+        sample_pixel(12'd132, 12'd684, 24'hE4EEF8,
+                     "Filter value color was not rendered on the normal screen");
         sample_pixel(12'd640, 12'd600, 24'hFF3030,
                      "Notch center was not rendered at its mapped position");
         sample_pixel(12'd700, 12'd600, 24'h123A32,

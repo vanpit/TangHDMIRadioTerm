@@ -10,6 +10,7 @@
         <File path="video_timing.v" type="file.verilog" enable="1"/>
         <File path="video_layout.v" type="file.verilog" enable="1"/>
         <File path="text_renderer.v" type="file.verilog" enable="1"/>
+        <File path="spectrum_text_renderer.v" type="file.verilog" enable="1"/>
         <File path="box_renderer.v" type="file.verilog" enable="1"/>
         <File path="logo_renderer.v" type="file.verilog" enable="1"/>
         <File path="spectrum_renderer.v" type="file.verilog" enable="1"/>

@@ -12,9 +12,10 @@ $simulations = @(
     @{ Top = 'uart_activity_led_sim'; Files = @('uart_activity_led_sim.v', 'uart_activity_led.v') },
     @{ Top = 'callsign_protocol_sim'; Files = @('callsign_protocol_sim.v', 'callsign_protocol.v', 'uart_rx.v') },
     @{ Top = 'device_id_response_sim'; Files = @('device_id_response_sim.v', 'callsign_protocol.v', 'device_id_response.v', 'uart_rx.v', 'uart_tx.v') },
-    @{ Top = 'video_sim'; Files = @('video_sim.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v') },
+    @{ Top = 'video_sim'; Files = @('video_sim.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'spectrum_text_renderer.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v') },
+    @{ Top = 'spectrum_text_renderer_sim'; Files = @('spectrum_text_renderer_sim.v', 'spectrum_text_renderer.v', 'text_renderer.v') },
     @{ Top = 'spectrum_sim'; Files = @('spectrum_sim.v', 'spectrum_protocol.v', 'spectrum_buffer.v', 'spectrum_renderer.v') },
-    @{ Top = 'top_sim'; Files = @('top_sim.v', 'top.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v', 'spectrum_buffer.v', 'spectrum_protocol.v', 'tmds.v', 'uart_rx.v', 'uart_tx.v', 'device_id_response.v', 'uart_activity_led.v', 'callsign_protocol.v') },
+    @{ Top = 'top_sim'; Files = @('top_sim.v', 'top.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'spectrum_text_renderer.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v', 'spectrum_buffer.v', 'spectrum_protocol.v', 'tmds.v', 'uart_rx.v', 'uart_tx.v', 'device_id_response.v', 'uart_activity_led.v', 'callsign_protocol.v') },
     @{ Top = 'edid_reader_sim'; Files = @('edid_reader_sim.v', 'edid_reader.v') }
 )
 foreach ($simulation in $simulations) {

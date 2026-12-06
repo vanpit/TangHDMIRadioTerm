@@ -94,13 +94,22 @@ jego dokładnego, co-cyklowego wyrównania z pikselami.
 video.v (kompozycja + linie opóźnień + mux priorytetów, parametr PIPELINE_DELAY)
 ├── video_timing.v    liczniki x/y, dekodowanie sync, strobes (line_start/end, vblank)
 ├── video_layout.v    layout engine; commit geometrii podczas vblank/resetu
-├── text_renderer.v   (×2) znak wywoławczy i częstotliwość; liczniki, mux 16:1,
-│                     parametry: skale (UNIT_SHIFT_HI/LO), zestaw glifów (FREQ_GLYPHS)
+├── text_renderer.v   (×3) znak wywoławczy, częstotliwość i alert; liczniki,
+│                     mux 16:1, parametry skali i zestawu glifów
+├── spectrum_text_renderer.v (×1) skala widma, nazwy filtrów i ich wartości;
+│                     jeden zestaw liczników i współdzielony dekoder glifów
 ├── box_renderer.v    zaokrąglona ramka; dekodowanie per-linia + liczniki lustrzane
 └── logo_renderer.v   dekoder RLE + podwójny bufor linii + paleta (mechanizm bez zmian)
 
 top.v → tmds.v (×3)   dwustopniowy koder TMDS
 ```
+
+`spectrum_text_renderer.v` wybiera aktywny obszar z zarejestrowanych granic
+layoutu i pobiera tylko 8-bitowy znak z odpowiedniego tekstu dynamicznego.
+Pozycja znaku, kolumna i faza skanowania są liczone od krawędzi regionu;
+statyczne nazwy oraz etykiety skali są dekodowane z prostych stałych. Gałąź
+zachowuje dwutaktową klasyfikację piksela, a `video.v` doprowadza ją do etapu
+kompozycji wspólną linią opóźniającą `PIPELINE_DELAY`.
 
 Priorytet kompozycji (bez zmian): tekst > częstotliwość > ramka > wypełnienie
 > logo > tło.

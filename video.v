@@ -330,120 +330,37 @@ module video #(
         .pixel_on(alert_on_s2), .color()
     );
 
-    wire filter_name_on_s2;
-    wire filter_value_on_s2;
-    wire shift_name_on_s2, shift_value_on_s2;
-    wire notch_name_on_s2, notch_value_on_s2;
-    wire contour_name_on_s2, contour_value_on_s2;
-    localparam [2:0] SPECTRUM_TEXT_HI = 2;
-    localparam [2:0] SPECTRUM_TEXT_LO = 1;
+    wire spectrum_text_on_s2;
+    wire spectrum_value_pixel_on_s2;
+    spectrum_text_renderer spectrum_text (
+        .clk(clk), .reset(reset),
+        .x_next(x_next), .line_start(line_start), .y(y),
+        .scale_top(spectrum_scale_top), .filter_top(spectrum_filter_top),
+        .scale_x0(scale_x0), .scale_x1(scale_x1), .scale_x2(scale_x2),
+        .scale_x3(scale_x3), .scale_x4(scale_x4),
+        .width_label_x(width_label_x), .width_value_x(width_value_x),
+        .shift_label_x(shift_label_x), .shift_value_x(shift_value_x),
+        .notch_label_x(notch_label_x), .notch_value_x(notch_value_x),
+        .contour_label_x(contour_label_x), .contour_value_x(contour_value_x),
+        .width_length(width_length_pixel), .shift_length(shift_length_pixel),
+        .notch_length(notch_text_length_pixel),
+        .contour_length(contour_text_length_pixel),
+        .width_text(width_text_pixel), .shift_text(shift_text_pixel),
+        .notch_text(notch_text_pixel), .contour_text(contour_text_pixel),
+        .pixel_on(spectrum_text_on_s2),
+        .value_pixel_on(spectrum_value_pixel_on_s2)
+    );
 
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) width_name (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(width_label_x), .top(spectrum_filter_top), .height(12'd14),
-        .length(5'd5), .text(128'h57494454480000000000000000000000),
-        .colors({16{8'hff}}), .pixel_on(filter_name_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) width_value (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(width_value_x), .top(spectrum_filter_top), .height(12'd14),
-        .length(width_length_pixel), .text(width_text_pixel),
-        .colors({16{8'hff}}), .pixel_on(filter_value_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) shift_name (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(shift_label_x), .top(spectrum_filter_top), .height(12'd14),
-        .length(5'd5), .text(128'h53484946540000000000000000000000),
-        .colors({16{8'hff}}), .pixel_on(shift_name_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) shift_value (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(shift_value_x), .top(spectrum_filter_top), .height(12'd14),
-        .length(shift_length_pixel), .text(shift_text_pixel),
-        .colors({16{8'hff}}), .pixel_on(shift_value_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) notch_name (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(notch_label_x), .top(spectrum_filter_top), .height(12'd14),
-        .length(5'd5), .text(128'h4E4F5443480000000000000000000000),
-        .colors({16{8'hff}}), .pixel_on(notch_name_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) notch_value (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(notch_value_x), .top(spectrum_filter_top), .height(12'd14),
-        .length(notch_text_length_pixel), .text(notch_text_pixel),
-        .colors({16{8'hff}}), .pixel_on(notch_value_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) contour_name (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(contour_label_x), .top(spectrum_filter_top), .height(12'd14),
-        .length(5'd7), .text(128'h434F4E544F5552000000000000000000),
-        .colors({16{8'hff}}), .pixel_on(contour_name_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) contour_value (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(contour_value_x), .top(spectrum_filter_top), .height(12'd14),
-        .length(contour_text_length_pixel), .text(contour_text_pixel),
-        .colors({16{8'hff}}), .pixel_on(contour_value_on_s2), .color()
-    );
-    wire filter_text_on_s2 =
-        filter_name_on_s2 | filter_value_on_s2 | shift_name_on_s2 |
-        shift_value_on_s2 | notch_name_on_s2 | notch_value_on_s2 |
-        contour_name_on_s2 | contour_value_on_s2;
-
-    wire scale_text0_on_s2, scale_text1_on_s2, scale_text2_on_s2;
-    wire scale_text3_on_s2, scale_text4_on_s2;
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) scale_text0 (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(scale_x0), .top(spectrum_scale_top), .height(12'd14),
-        .length(5'd15), .text(128'h302020202020202020202020302E3520),
-        .colors({16{8'hff}}), .pixel_on(scale_text0_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) scale_text1 (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(scale_x1), .top(spectrum_scale_top), .height(12'd14),
-        .length(5'd15), .text(128'h312020202020202020202020312E3520),
-        .colors({16{8'hff}}), .pixel_on(scale_text1_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) scale_text2 (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(scale_x2), .top(spectrum_scale_top), .height(12'd14),
-        .length(5'd15), .text(128'h322020202020202020202020322E3520),
-        .colors({16{8'hff}}), .pixel_on(scale_text2_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) scale_text3 (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(scale_x3), .top(spectrum_scale_top), .height(12'd14),
-        .length(5'd15), .text(128'h332020202020202020202020332E3520),
-        .colors({16{8'hff}}), .pixel_on(scale_text3_on_s2), .color()
-    );
-    text_renderer #(.UNIT_SHIFT_HI(SPECTRUM_TEXT_HI), .UNIT_SHIFT_LO(SPECTRUM_TEXT_LO), .FREQ_GLYPHS(1)) scale_text4 (
-        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
-        .scale16(1'b0), .left(scale_x4), .top(spectrum_scale_top), .height(12'd14),
-        .length(5'd1), .text(128'h34202020202020202020202020202020),
-        .colors({16{8'hff}}), .pixel_on(scale_text4_on_s2), .color()
-    );
-    wire scale_text_on_s2 = scale_text0_on_s2 | scale_text1_on_s2 |
-        scale_text2_on_s2 | scale_text3_on_s2 | scale_text4_on_s2;
-
-    wire filter_value_any_s2 = filter_value_on_s2 | shift_value_on_s2 |
-        notch_value_on_s2 | contour_value_on_s2;
     reg filter_text_on_s3 = 0;
-    reg scale_text_on_s3 = 0;
     reg [23:0] filter_text_rgb_s3 = 0;
-    reg [23:0] scale_text_rgb_s3 = 0;
     always @(posedge clk) begin
         if (reset) begin
             filter_text_on_s3 <= 0;
-            scale_text_on_s3 <= 0;
             filter_text_rgb_s3 <= 0;
-            scale_text_rgb_s3 <= 0;
         end else begin
-            filter_text_on_s3 <= filter_text_on_s2;
-            scale_text_on_s3 <= scale_text_on_s2;
-            filter_text_rgb_s3 <= filter_value_any_s2
+            filter_text_on_s3 <= spectrum_text_on_s2;
+            filter_text_rgb_s3 <= spectrum_value_pixel_on_s2
                 ? 24'hE4EEF8 : 24'h7FAFC8;
-            scale_text_rgb_s3 <= 24'h7FAFC8;
         end
     end
 
@@ -554,11 +471,10 @@ module video #(
     );
 
     wire spectrum_section_on_s3 = spectrum_display_enable &&
-        (spectrum_on_s2 | filter_text_on_s3 | scale_text_on_s3 | separator_s3);
+        (spectrum_on_s2 | filter_text_on_s3 | separator_s3);
     wire [23:0] spectrum_section_rgb_s3 =
         spectrum_on_s2 ? spectrum_rgb_s2 :
         filter_text_on_s3 ? filter_text_rgb_s3 :
-        scale_text_on_s3 ? scale_text_rgb_s3 :
         separator_s3 ? 24'h24404F : 24'h000000;
 
     // Delay lines aligning every branch at stage N-1, ahead of the

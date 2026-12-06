@@ -39,6 +39,10 @@ The HDMI renderer is split into dedicated modules composed by `video.v`:
   contains no division or modulo; only the addressed 8-bit character and color
   are fetched from the 128-bit buses, which are never carried through the
   pipeline.
+- `spectrum_text_renderer.v` — one counter-based renderer and glyph decoder
+  shared by the spectrum scale labels, filter names and filter values.
+  It selects one narrow character per pixel and keeps the existing two-cycle
+  pixel classification latency.
 - `box_renderer.v` — the rounded callsign frame, from per-line vertical
   decode and mirrored horizontal counters.
 - `logo_renderer.v` — the RLE logo decoder with double line buffering and the
