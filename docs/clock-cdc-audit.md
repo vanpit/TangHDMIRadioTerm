@@ -316,3 +316,18 @@ Wprowadzono dwustopniowe synchronizowanie zwalniania/resetu logiki
 pikselowej z `!LOCK`. Sprzętowy `CLKDIV` nadal używa bezpośredniego
 `pixel_reset_async`, a OSER10 bezpośredniego resetu LOCK. Nie zmieniono
 częstotliwości ani fazy HDMI.
+
+### Status etapu 4C
+
+Usunięto funkcjonalne obejście CDC i surowe wejścia asynchroniczne z
+rendererów. Główna konfiguracja ma niezależną flagę valid, toggle/ACK oraz
+atomowe zatwierdzanie w vblank. Publikowany stan w top pozostaje stabilny do
+ACK; work-state nie jest duplikowany.
+
+Aktywne teksty są adresowane przez jawne RAM16SDP4 w `main_text_memory.v`.
+Kopiowanie 16 znaków następuje tylko w vblank, a ACK po zakończeniu wpisów.
+Build P&R wygenerował `build/radio_callsign.fs` bez dodatkowego BSRAM.
+
+Raport zasobów po 4C: LUT 7049, ALU 662, Logic FF 5170, RAM16 39,
+BSRAM 46/46. LOGIC FF spadł o 1126 względem 6296 w 4B. Nie deklaruje się
+pełnej poprawności STA/CDC bez ograniczeń SDC dla bunded-data i serial clock.

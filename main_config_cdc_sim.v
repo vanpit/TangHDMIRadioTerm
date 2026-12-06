@@ -111,10 +111,12 @@ module main_config_cdc_sim;
 
         wait_count = 0;
         while (main_config_ack_toggle != main_config_toggle &&
-               wait_count < 2000) begin
+               wait_count < 960000) begin
             tick;
             wait_count = wait_count + 1;
         end
+        if (main_config_ack_toggle != main_config_toggle)
+            $fatal(1, "Initial main configuration ACK timeout");
         if (dut.callsign_pixel[127 -: 8] != "A" ||
             dut.frequency_pixel[127 -: 24] != "144")
             $fatal(1, "Initial bundled main configuration was not committed");
@@ -136,10 +138,12 @@ module main_config_cdc_sim;
                 {16{8'h20}}, 0, 24'hff0000);
         wait_count = 0;
         while (main_config_ack_toggle != main_config_toggle &&
-               wait_count < 2000) begin
+               wait_count < 960000) begin
             tick;
             wait_count = wait_count + 1;
         end
+        if (main_config_ack_toggle != main_config_toggle)
+            $fatal(1, "Post-reset main configuration ACK timeout");
         if (dut.callsign_pixel[127 -: 8] != "C" ||
             dut.frequency_length_pixel != 2)
             $fatal(1, "Transfer did not recover after pixel reset");

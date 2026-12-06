@@ -94,49 +94,29 @@ module top #(
     reg main_config_inflight = 0;
     reg main_config_ack_meta = 0;
     reg main_config_ack_sync = 0;
-    reg [127:0] main_callsign_work = {16{8'h20}};
-    reg [4:0] main_callsign_length_work = 0;
-    reg [127:0] main_callsign_colors_work = {16{8'hff}};
-    reg [127:0] main_frequency_work = {16{8'h20}};
-    reg [4:0] main_frequency_length_work = 0;
-    reg [23:0] main_frequency_color_work = 24'h4080ff;
-    reg [127:0] main_alert_work = {16{8'h20}};
-    reg [4:0] main_alert_length_work = 0;
-    reg [23:0] main_alert_color_work = 24'hff0000;
-    reg main_alert_blink_work = 0;
 
     always @(posedge clk) begin
         main_config_ack_meta <= main_config_ack_toggle;
         main_config_ack_sync <= main_config_ack_meta;
 
-        if (main_config_update_seen != main_config_update_toggle) begin
-            main_config_update_seen <= main_config_update_toggle;
-            main_callsign_work <= callsign;
-            main_callsign_length_work <= callsign_length;
-            main_callsign_colors_work <= callsign_colors;
-            main_frequency_work <= frequency;
-            main_frequency_length_work <= frequency_length;
-            main_frequency_color_work <= frequency_color;
-            main_alert_work <= alert;
-            main_alert_length_work <= alert_length;
-            main_alert_color_work <= alert_color;
-            main_alert_blink_work <= alert_blink;
+        if (!locked) begin
             main_config_pending <= 1;
-        end
-
-        if (main_config_inflight && main_config_ack_sync == main_config_toggle) begin
+            main_config_inflight <= 0;
+        end else if (main_config_update_seen != main_config_update_toggle) begin
+            main_config_update_seen <= main_config_update_toggle;
+            main_config_pending <= 1;
+        end else if (main_config_inflight && main_config_ack_sync == main_config_toggle) begin
             main_config_inflight <= 0;
         end else if (!main_config_inflight && main_config_pending) begin
-            main_callsign <= main_callsign_work;
-            main_callsign_length <= main_callsign_length_work;
-            main_callsign_colors <= main_callsign_colors_work;
-            main_frequency <= main_frequency_work;
-            main_frequency_length <= main_frequency_length_work;
-            main_frequency_color <= main_frequency_color_work;
-            main_alert <= main_alert_work;
-            main_alert_length <= main_alert_length_work;
-            main_alert_color <= main_alert_color_work;
-            main_alert_blink <= main_alert_blink_work;
+            main_callsign <= callsign;
+            main_callsign_length <= callsign_length;
+            main_callsign_colors <= callsign_colors;
+            main_frequency <= frequency;
+            main_frequency_length <= frequency_length;
+            main_frequency_color <= frequency_color;
+            main_alert <= alert;
+            main_alert_length <= alert_length;
+            main_alert_color <= alert_color;
             main_config_toggle <= ~main_config_toggle;
             main_config_pending <= 0;
             main_config_inflight <= 1;

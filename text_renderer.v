@@ -14,7 +14,8 @@ module text_renderer #(
     parameter UNIT_SHIFT_HI = 4,
     parameter UNIT_SHIFT_LO = 3,
     // 1 selects the extended frequency glyph set (lowercase forms)
-    parameter FREQ_GLYPHS = 0
+    parameter FREQ_GLYPHS = 0,
+    parameter MAIN_MEMORY = 0
 )(
     input wire clk,
     input wire reset,
@@ -27,7 +28,10 @@ module text_renderer #(
     input wire [11:0] top,
     input wire [11:0] height,
     input wire [4:0] length,
-    // Live text content and per-character RGB332 colors
+    input wire [7:0] text_char,
+    input wire [7:0] text_color,
+    output wire [3:0] text_address,
+    // Compatibility inputs for reference and spectrum simulations.
     input wire [127:0] text,
     input wire [127:0] colors,
     output reg pixel_on = 0,
@@ -48,6 +52,7 @@ module text_renderer #(
     reg [2:0] col = 0;
     reg [3:0] index = 0;
     reg running = 0;
+    assign text_address = index;
 
     always @(posedge clk) begin
         if (reset) begin
@@ -101,8 +106,10 @@ module text_renderer #(
             row_s1 <= 0;
             valid_s1 <= 0;
         end else begin
-            char_s1 <= text[127 - (index * 8) -: 8];
-            color_s1 <= colors[127 - (index * 8) -: 8];
+            char_s1 <= MAIN_MEMORY ? text_char :
+                       text[127 - (index * 8) -: 8];
+            color_s1 <= MAIN_MEMORY ? text_color :
+                        colors[127 - (index * 8) -: 8];
             col_s1 <= col;
             row_s1 <= row;
             valid_s1 <= running && col != 3'd5 && row_valid;

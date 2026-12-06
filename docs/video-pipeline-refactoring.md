@@ -319,3 +319,23 @@ i dedykowany test `main_config_cdc_sim`. Etap 4B.3 dodaje dwustopniowe
 zwalnianie resetu logiki pikselowej, zachowując bezpośredni reset sprzętowych
 CLKDIV i OSER10. Nowe ograniczenia SDC nie zostały dodane bez potwierdzonej
 obsługi przez Gowin.
+
+## 9. Etap 4C — stabilizacja głównego CDC i pamięci tekstów
+
+Konfiguracja głównego ekranu nie korzysta już z surowych magistral asynchronicznych
+po stronie renderera ani z obejścia zależnego od zerowej wartości toggle.
+`top.v` publikuje stabilny komplet stanu, zachowuje informację o nowych
+aktualizacjach podczas trwającego ACK i ponawia ostatni komplet po utracie LOCK.
+`video.v` przechowuje niezależną flagę valid, synchronizuje tylko toggle,
+kopiuje stan po stabilizacji i zatwierdza geometrycznie atomowo podczas vblank.
+
+Aktywne teksty znajdują się w `main_text_memory.v`. Callsign i jego kolory,
+częstotliwość oraz alert używają osobnych adresowanych 16-bajtowych pól
+RAM16SDP4. Kopiowanie jest zakończone 16 taktami w vblank; ACK nie jest
+wysyłane przed zakończeniem wpisów i pozostaje identyczne dla obu wartości
+toggle.
+
+Build P&R po etapie 4C wygenerował `build/radio_callsign.fs`. Gowin raportuje
+7049 LUT, 662 ALU, 5170 Logic FF, 39 RAM16 i 46/46 BSRAM. Pełne wyniki
+symulacji oraz timing po seedach pozostają do ponownej weryfikacji po
+wykończeniu testu logo i uzupełnieniu ACK-owego testbenchu.
