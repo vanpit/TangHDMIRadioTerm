@@ -40,6 +40,17 @@ module spectrum_renderer(
     output reg pixel_on = 0,
     output reg [23:0] rgb = 0
 );
+    localparam [23:0] COLOR_NOTCH = 24'hFF3030;
+    localparam [23:0] COLOR_CONTOUR = 24'h1A5A66;
+    localparam [23:0] COLOR_SPECTRUM = 24'h8FDFFF;
+    localparam [23:0] COLOR_PASSBAND_EDGE = 24'h48CC82;
+    localparam [23:0] COLOR_PASSBAND_GRID = 24'h315249;
+    localparam [23:0] COLOR_GRID = 24'h14212C;
+    localparam [23:0] COLOR_PASSBAND_FILL = 24'h206C65;
+    localparam [23:0] COLOR_PASSBAND_BACKGROUND = 24'h164D36;
+    localparam [23:0] COLOR_GRAPH_FILL = 24'h082B55;
+    localparam [23:0] COLOR_GRAPH_BACKGROUND = 24'h020508;
+
     reg running = 0;
     reg [10:0] phase_acc = 0;
     reg [9:0] point_index = 0;
@@ -52,6 +63,7 @@ module spectrum_renderer(
     reg [11:0] y_s1 = 0;
     reg in_graph_s1 = 0;
     reg passband_s1 = 0;
+    reg passband_edge_s1 = 0;
     reg notch_s1 = 0;
     reg contour_s1 = 0;
     reg grid_s1 = 0;
@@ -59,6 +71,7 @@ module spectrum_renderer(
     reg [11:0] y_s2 = 0;
     reg in_graph_s2 = 0;
     reg passband_s2 = 0;
+    reg passband_edge_s2 = 0;
     reg notch_s2 = 0;
     reg contour_s2 = 0;
     reg grid_s2 = 0;
@@ -103,6 +116,7 @@ module spectrum_renderer(
             y_s1 <= 0;
             in_graph_s1 <= 0;
             passband_s1 <= 0;
+            passband_edge_s1 <= 0;
             notch_s1 <= 0;
             contour_s1 <= 0;
             grid_s1 <= 0;
@@ -110,6 +124,7 @@ module spectrum_renderer(
             y_s2 <= 0;
             in_graph_s2 <= 0;
             passband_s2 <= 0;
+            passband_edge_s2 <= 0;
             notch_s2 <= 0;
             contour_s2 <= 0;
             grid_s2 <= 0;
@@ -122,6 +137,8 @@ module spectrum_renderer(
                            y < spectrum_top + spectrum_height;
             passband_s1 <= spectrum_passband_enable &&
                            x_next >= passband_x_left && x_next < passband_x_right;
+            passband_edge_s1 <= spectrum_passband_enable &&
+                (x_next == passband_x_left || x_next == passband_x_right);
             notch_s1 <= spectrum_notch_enable &&
                         (x_next == notch_x || x_next == notch_x_left ||
                          x_next == notch_x_right);
@@ -133,6 +150,7 @@ module spectrum_renderer(
             y_s2 <= y_s1;
             in_graph_s2 <= in_graph_s1;
             passband_s2 <= passband_s1;
+            passband_edge_s2 <= passband_edge_s1;
             notch_s2 <= notch_s1;
             contour_s2 <= contour_s1;
             grid_s2 <= grid_s1;
@@ -151,33 +169,34 @@ module spectrum_renderer(
                 rgb <= 0;
             end else if (notch_s2) begin
                 pixel_on <= 1;
-                rgb <= 24'hFF3030;
-            end else if (contour_s2) begin
-                pixel_on <= 1;
-                rgb <= 24'h1A5A66;
+                rgb <= COLOR_NOTCH;
             end else if (fresh_s2 &&
                          y_s2 == 12'd655 - {5'b0, amplitude_times72_s2[14:8]}) begin
                 pixel_on <= 1;
-                rgb <= 24'h8FDFFF;
-            end else if (passband_s2) begin
+                rgb <= COLOR_SPECTRUM;
+            end else if (passband_edge_s2) begin
                 pixel_on <= 1;
-                if (grid_s2)
-                    rgb <= 24'h14212C;
-                else if (!fresh_s2 ||
-                         y_s2 > 12'd655 - {5'b0, amplitude_times72_s2[14:8]})
-                    rgb <= 24'h123A32;
-                else
-                    rgb <= 24'h020508;
+                rgb <= COLOR_PASSBAND_EDGE;
+            end else if (contour_s2) begin
+                pixel_on <= 1;
+                rgb <= COLOR_CONTOUR;
             end else if (grid_s2) begin
                 pixel_on <= 1;
-                rgb <= 24'h14212C;
+                rgb <= passband_s2 ? COLOR_PASSBAND_GRID : COLOR_GRID;
+            end else if (passband_s2 && fresh_s2 &&
+                         y_s2 > 12'd655 - {5'b0, amplitude_times72_s2[14:8]}) begin
+                pixel_on <= 1;
+                rgb <= COLOR_PASSBAND_FILL;
+            end else if (passband_s2) begin
+                pixel_on <= 1;
+                rgb <= COLOR_PASSBAND_BACKGROUND;
             end else if (fresh_s2 &&
                          y_s2 > 12'd655 - {5'b0, amplitude_times72_s2[14:8]}) begin
                 pixel_on <= 1;
-                rgb <= 24'h082B55;
+                rgb <= COLOR_GRAPH_FILL;
             end else begin
                 pixel_on <= 1;
-                rgb <= 24'h020508;
+                rgb <= COLOR_GRAPH_BACKGROUND;
             end
         end
     end
