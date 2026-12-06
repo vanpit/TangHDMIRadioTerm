@@ -14,7 +14,7 @@ foreach ($asset in @('logo.mem', 'logo_size.vh', 'palette.mem')) {
 
 New-Item -ItemType Directory -Force build | Out-Null
 $ProjectPath = (Resolve-Path 'TangHDMIRadioTerm.gprj').Path.Replace('\', '/')
-$Command = "open_project $ProjectPath; run all"
+$Command = "open_project $ProjectPath; set_option -place_option 2; set_option -route_option 2; run all"
 $Command | & $GwSh
 if ($LASTEXITCODE -ne 0) { throw 'Gowin implementation failed' }
 

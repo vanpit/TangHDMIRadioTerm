@@ -335,7 +335,35 @@ RAM16SDP4. Kopiowanie jest zakończone 16 taktami w vblank; ACK nie jest
 wysyłane przed zakończeniem wpisów i pozostaje identyczne dla obu wartości
 toggle.
 
-Build P&R po etapie 4C wygenerował `build/radio_callsign.fs`. Gowin raportuje
-7049 LUT, 662 ALU, 5170 Logic FF, 39 RAM16 i 46/46 BSRAM. Pełne wyniki
-symulacji oraz timing po seedach pozostają do ponownej weryfikacji po
-wykończeniu testu logo i uzupełnieniu ACK-owego testbenchu.
+Build P&R po etapie 4C wygenerował `build/radio_callsign.fs`. Aktualny
+końcowy audyt zweryfikował odtworzenie tego buildu: Gowin raportuje
+7023 LUT, 661 ALU, 5167 Logic FF, 39 RAM16 i 46/46 BSRAM. 11 testów
+Icarus PASS oraz setup/hold TNS = 0.
+
+### 10. Odzyskanie marginesu timingowego
+
+Końcowy domyślny build miał setup slack 0.358 ns i nie odtwarzał
+marginesu etapu 3. Lokalna analiza dziesięciu najgorszych ścieżek pokazała,
+że przy starcie na bieżącym RTL krytycznymi odcinkami są głównie adresowanie
+i odczyt RAM16 modułu widma oraz rejestry tekstu, zamiast bezpośredniego
+mechanizmu toggle/ACK głównego ekranu. Mechanizm CDC nie został osłabiony;
+zmieniono tylko strategie PnR w `build.ps1`:
+
+- `place_option 2` — algorytm timingowy,
+- `route_option 2` — szybka wersja routingu dostępna w tym Gowin Designer.
+
+Zmieniony PnR przełożył się na:
+
+- pixel_clk Actual Fmax: 83.768 MHz,
+- setup slack: 1.530 ns,
+- hold slack: 0.074 ns,
+- setup/hold TNS: 0,
+- 7023 LUT, 661 ALU, 5167 Logic FF, 39 RAM16, 46/46 BSRAM.
+
+Najgorsza dziesiątka setup po tym buildzie zaczyna się od
+`picture/timing/x_8_s0`, przechodzi przez `active_now`, `line_start`,
+adresowanie i banki `picture/spectrum_text_store`, a kończy na wyjściach
+RAM16. Największy wpływ miał routing/placement: ta sama sieć RTL i zasoby
+zyskały 1.172 ns setup slack względem domyślnego P&R. Nie wykonano RTL patcha
+ani nie zmieniono PIPELINE_DELAY, częstotliwości 74.250 MHz lub mechanizmów
+CDC/reset/commit.

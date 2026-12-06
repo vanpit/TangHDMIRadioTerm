@@ -331,3 +331,44 @@ Build P&R wygenerował `build/radio_callsign.fs` bez dodatkowego BSRAM.
 Raport zasobów po 4C: LUT 7049, ALU 662, Logic FF 5170, RAM16 39,
 BSRAM 46/46. LOGIC FF spadł o 1126 względem 6296 w 4B. Nie deklaruje się
 pełnej poprawności STA/CDC bez ograniczeń SDC dla bunded-data i serial clock.
+
+## 2026-12-06 - końcowy audyt przed merge
+
+Wykonano czysty przebieg regresji oraz końcowy build Gowin po bieżącym
+commitcie gałęzi `refactor/fpga-architecture`.
+
+Symulacje: 11/11 PASS.
+
+Zasoby PnR:
+
+- LUT 7023
+- ALU 661
+- Logic FF 5167
+- RAM16 39
+- BSRAM 46/46
+- CLS 6406/10368
+- rPLL 1/2
+- PRIMARY 4/8
+- CLKDIV 1/8
+
+Timing PnR po ustawieniu Gowin `place_option=2`,
+`route_option=2`, okres pixel_clk 13.468 ns:
+
+- pixel_clk Actual Fmax: 83.768 MHz
+- setup slack: 1.530 ns
+- hold slack: 0.074 ns
+- setup TNS: 0
+- hold TNS: 0
+- zero naruszeń setup i hold
+
+Najgorsza analiza setup kończyła się na
+`picture/spectrum_text_store/read_data_5_s0`, z arrival 14.174 ns
+i required 15.704 ns. Najgorszy hold kończył się na
+`spectrum_bram/memory_memory_0_0_s/DI[4]`.
+
+Aktualny SDC nadal ogranicza tylko `clk` i `pixel_clk`, oznaczając obie
+domeny jako asynchroniczne. Nie definiuje formalnie `serial_clk`,
+wyjścia CLKDIV jako generated clock ani dodatkowych ograniczeń wejścia UART,
+wyjścia LVDS i bundled-data CDC. Pozostaje to jawnie ograniczone ryzyko
+średniej kategorii; nie dodano losowych clock groups, false paths ani
+multicycle paths.

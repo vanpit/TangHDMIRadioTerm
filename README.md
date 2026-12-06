@@ -156,3 +156,8 @@ With Icarus Verilog installed:
 ```powershell
 .\simulate.ps1
 ```
+
+The final implementation audit and Gowin/STA results are documented in
+[`docs/final-architecture-audit.md`](docs/final-architecture-audit.md),
+[`docs/clock-cdc-audit.md`](docs/clock-cdc-audit.md), and
+[`docs/video-pipeline-refactoring.md`](docs/video-pipeline-refactoring.md).
