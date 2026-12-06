@@ -3,7 +3,7 @@
 module spectrum_text_renderer(
     input wire clk,
     input wire reset,
-    input wire [11:0] x_next,
+    input wire [11:0] x,
     input wire line_start,
     input wire [11:0] y,
     input wire [11:0] scale_top,
@@ -72,46 +72,46 @@ module spectrum_text_renderer(
         start_area = AREA_NONE;
         start_length = 0;
         if (filter_row_valid) begin
-            if (x_next == width_label_x) begin
+            if (x == width_label_x - 1'b1) begin
                 start_area = AREA_WIDTH_NAME;
                 start_length = 5'd5;
-            end else if (x_next == width_value_x && width_length != 0) begin
+            end else if (x == width_value_x - 1'b1 && width_length != 0) begin
                 start_area = AREA_WIDTH_VALUE;
                 start_length = width_length;
-            end else if (x_next == shift_label_x) begin
+            end else if (x == shift_label_x - 1'b1) begin
                 start_area = AREA_SHIFT_NAME;
                 start_length = 5'd5;
-            end else if (x_next == shift_value_x && shift_length != 0) begin
+            end else if (x == shift_value_x - 1'b1 && shift_length != 0) begin
                 start_area = AREA_SHIFT_VALUE;
                 start_length = shift_length;
-            end else if (x_next == notch_label_x) begin
+            end else if (x == notch_label_x - 1'b1) begin
                 start_area = AREA_NOTCH_NAME;
                 start_length = 5'd5;
-            end else if (x_next == notch_value_x && notch_length != 0) begin
+            end else if (x == notch_value_x - 1'b1 && notch_length != 0) begin
                 start_area = AREA_NOTCH_VALUE;
                 start_length = notch_length;
-            end else if (x_next == contour_label_x) begin
+            end else if (x == contour_label_x - 1'b1) begin
                 start_area = AREA_CONTOUR_NAME;
                 start_length = 5'd7;
-            end else if (x_next == contour_value_x && contour_length != 0) begin
+            end else if (x == contour_value_x - 1'b1 && contour_length != 0) begin
                 start_area = AREA_CONTOUR_VALUE;
                 start_length = contour_length;
             end
         end
         if (start_area == AREA_NONE && scale_row_valid) begin
-            if (x_next == scale_x0) begin
+            if (x == scale_x0 - 1'b1) begin
                 start_area = AREA_SCALE0;
                 start_length = 5'd15;
-            end else if (x_next == scale_x1) begin
+            end else if (x == scale_x1 - 1'b1) begin
                 start_area = AREA_SCALE1;
                 start_length = 5'd15;
-            end else if (x_next == scale_x2) begin
+            end else if (x == scale_x2 - 1'b1) begin
                 start_area = AREA_SCALE2;
                 start_length = 5'd15;
-            end else if (x_next == scale_x3) begin
+            end else if (x == scale_x3 - 1'b1) begin
                 start_area = AREA_SCALE3;
                 start_length = 5'd15;
-            end else if (x_next == scale_x4) begin
+            end else if (x == scale_x4 - 1'b1) begin
                 start_area = AREA_SCALE4;
                 start_length = 5'd1;
             end

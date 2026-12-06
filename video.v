@@ -357,7 +357,7 @@ module video #(
     wire spectrum_value_pixel_on_s2;
     spectrum_text_renderer spectrum_text (
         .clk(clk), .reset(reset),
-        .x_next(x_next), .line_start(line_start), .y(y),
+        .x(x), .line_start(line_start), .y(y),
         .scale_top(spectrum_scale_top), .filter_top(spectrum_filter_top),
         .scale_x0(scale_x0), .scale_x1(scale_x1), .scale_x2(scale_x2),
         .scale_x3(scale_x3), .scale_x4(scale_x4),

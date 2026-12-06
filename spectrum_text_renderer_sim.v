@@ -4,6 +4,7 @@
 module spectrum_text_renderer_sim;
     reg clk = 0;
     reg reset = 1;
+    reg [11:0] x = 0;
     reg [11:0] x_next = 0;
     reg line_start = 0;
     reg [11:0] y = 0;
@@ -37,7 +38,7 @@ module spectrum_text_renderer_sim;
 
     spectrum_text_renderer dut (
         .clk(clk), .reset(reset),
-        .x_next(x_next), .line_start(line_start), .y(y),
+        .x(x), .line_start(line_start), .y(y),
         .scale_top(12'd656), .filter_top(12'd684),
         .scale_x0(12'd64), .scale_x1(12'd352), .scale_x2(12'd640),
         .scale_x3(12'd928), .scale_x4(12'd1204),
@@ -153,6 +154,7 @@ module spectrum_text_renderer_sim;
         begin
             @(negedge clk);
             y = scan_y;
+            x = 0;
             x_next = 1;
             line_start = 1;
             for (pixel = 0; pixel < 1280; pixel = pixel + 1) begin
@@ -166,6 +168,7 @@ module spectrum_text_renderer_sim;
                            pixel, scan_y);
                 @(negedge clk);
                 line_start = 0;
+                x = pixel + 1;
                 x_next = pixel + 2;
             end
         end
