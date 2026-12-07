@@ -41,7 +41,7 @@ module spectrum_renderer(
     output reg [23:0] rgb = 0
 );
     localparam [23:0] COLOR_NOTCH = 24'hFF3030;
-    localparam [23:0] COLOR_CONTOUR = 24'h1A5A66;
+    localparam [23:0] COLOR_CONTOUR = 24'h3AABC0;
     localparam [23:0] COLOR_SPECTRUM = 24'h8FDFFF;
     localparam [23:0] COLOR_PASSBAND_EDGE = 24'h48CC82;
     localparam [23:0] COLOR_PASSBAND_GRID = 24'h315249;

@@ -65,6 +65,10 @@ module spectrum_sim;
     reg [11:0] y = 584;
     reg [7:0] renderer_amplitude_override = 0;
     reg renderer_use_override = 0;
+    reg renderer_passband_enable = 0;
+    reg renderer_notch_enable = 0;
+    reg renderer_contour_enable = 0;
+    reg renderer_fresh_frame = 1;
     wire [7:0] renderer_amplitude;
     reg [0:0] renderer_read_bank = 0;
     wire [10:0] renderer_read_addr;
@@ -93,13 +97,13 @@ module spectrum_sim;
         .grid_y0(12'd584), .grid_y1(12'd602), .grid_y2(12'd620),
         .grid_y3(12'd638), .grid_y4(12'd655),
         .spectrum_enable(1'b1),
-        .spectrum_passband_enable(1'b0),
-        .passband_x_left(12'd64), .passband_x_right(12'd1216),
-        .spectrum_notch_enable(1'b0),
+        .spectrum_passband_enable(renderer_passband_enable),
+        .passband_x_left(12'd616), .passband_x_right(12'd664),
+        .spectrum_notch_enable(renderer_notch_enable),
         .notch_x(12'd640), .notch_x_left(12'd634), .notch_x_right(12'd646),
-        .spectrum_contour_enable(1'b0),
+        .spectrum_contour_enable(renderer_contour_enable),
         .contour_x_left(12'd608), .contour_x_right(12'd672),
-        .amplitude(renderer_amplitude), .fresh_frame(1'b1),
+        .amplitude(renderer_amplitude), .fresh_frame(renderer_fresh_frame),
         .read_addr(renderer_read_addr),
         .pixel_on(renderer_pixel_on), .rgb(renderer_rgb)
     );
@@ -518,6 +522,24 @@ module spectrum_sim;
         end
     endtask
 
+    task check_renderer_pixel;
+        input [11:0] check_x;
+        input [11:0] check_y;
+        input expected_on;
+        input [23:0] expected_rgb;
+        begin
+            @(negedge clk);
+            x_next = check_x;
+            y = check_y;
+            repeat (4) @(posedge clk);
+            #1;
+            if (renderer_pixel_on !== expected_on || renderer_rgb !== expected_rgb)
+                $fatal(1, "Pixel (%0d,%0d): on=%b rgb=%h; expected on=%b rgb=%h",
+                       check_x, check_y, renderer_pixel_on, renderer_rgb,
+                       expected_on, expected_rgb);
+        end
+    endtask
+
     initial begin
         repeat (4) @(posedge clk);
         for (i = 0; i < 1024; i = i + 1)
@@ -653,6 +675,40 @@ module spectrum_sim;
         for (i = 0; i < 1024; i = i + 1)
             renderer_bram.memory[i] = 0;
         check_waveform_peak(0, 0);
+
+        // Contour stripes remain visible over graph and passband backgrounds
+        // without obscuring notch markers, the spectrum trace or passband edges.
+        renderer_use_override = 1;
+        renderer_amplitude_override = 128;
+        renderer_contour_enable = 1;
+        renderer_passband_enable = 1;
+        renderer_notch_enable = 1;
+        reset_renderer;
+        check_renderer_pixel(600, 610, 1, 24'h020508);
+        check_renderer_pixel(608, 610, 1, 24'h3AABC0);
+        check_renderer_pixel(624, 610, 1, 24'h3AABC0);
+        check_renderer_pixel(624, 625, 1, 24'h3AABC0);
+        check_renderer_pixel(625, 610, 1, 24'h164D36);
+        check_renderer_pixel(616, 610, 1, 24'h48CC82);
+        check_renderer_pixel(640, 610, 1, 24'hFF3030);
+        check_renderer_pixel(640, 619, 1, 24'hFF3030);
+        check_renderer_pixel(634, 610, 1, 24'hFF3030);
+        check_renderer_pixel(646, 610, 1, 24'hFF3030);
+        check_renderer_pixel(624, 619, 1, 24'h8FDFFF);
+        check_renderer_pixel(672, 610, 1, 24'h020508);
+        check_renderer_pixel(608, 583, 0, 24'h000000);
+        renderer_notch_enable = 0;
+        check_renderer_pixel(640, 610, 1, 24'h3AABC0);
+        renderer_fresh_frame = 0;
+        check_renderer_pixel(624, 619, 1, 24'h3AABC0);
+        renderer_contour_enable = 0;
+        check_renderer_pixel(624, 610, 1, 24'h164D36);
+        renderer_fresh_frame = 1;
+        check_renderer_pixel(624, 625, 1, 24'h206C65);
+        check_renderer_pixel(640, 610, 1, 24'h315249);
+        renderer_passband_enable = 0;
+        check_renderer_pixel(608, 610, 1, 24'h020508);
+        renderer_use_override = 0;
 
         ascii_test_payload[0] = 8'h34;
         ascii_test_payload[1] = 8'h12;

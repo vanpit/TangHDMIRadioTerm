@@ -43,6 +43,8 @@ The HDMI renderer is split into dedicated modules composed by `video.v`:
   shared by the spectrum scale labels, filter names and filter values.
   It selects one narrow character per pixel and keeps the existing two-cycle
   pixel classification latency.
+- `spectrum_renderer.v` — spectrum and filter overlays. CONTOUR uses bright
+  teal stripes; NOTCH, the spectrum trace and passband edges remain above it.
 - `box_renderer.v` — the rounded callsign frame, from per-line vertical
   decode and mirrored horizontal counters.
 - `logo_renderer.v` — the RLE logo decoder with double line buffering and the
