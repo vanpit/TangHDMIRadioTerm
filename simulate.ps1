@@ -10,8 +10,12 @@ $IverilogBin = Split-Path -Parent $IverilogCommand.Source
 $IverilogLib = Join-Path (Split-Path -Parent $IverilogBin) 'lib'
 $env:PATH = "$IverilogBin;$IverilogLib;$env:PATH"
 New-Item -ItemType Directory -Force build | Out-Null
+& python .\prepare_logo_rom.py
+if ($LASTEXITCODE -ne 0) { throw 'Logo ROM preparation failed' }
 
 $simulations = @(
+    @{ Top = 'logo_rom_equivalence_sim'; Files = @('logo_rom_equivalence_sim.v', 'logo_renderer.v') },
+    @{ Top = 'logo_full_equivalence_sim'; Files = @('logo_full_equivalence_sim.v', 'logo_renderer.v') },
     @{ Top = 'uart_rx_sim'; Files = @('uart_rx_sim.v', 'uart_rx.v') },
     @{ Top = 'uart_activity_led_sim'; Files = @('uart_activity_led_sim.v', 'uart_activity_led.v') },
     @{ Top = 'callsign_protocol_sim'; Files = @('callsign_protocol_sim.v', 'callsign_protocol.v', 'uart_rx.v') },

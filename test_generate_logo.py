@@ -6,6 +6,50 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from prepare_logo_rom import prepare
+
+
+class PrepareLogoRomTest(unittest.TestCase):
+    def test_banks_preserve_all_bits_and_pad_deterministically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            words = [((i * 193) ^ 0xc567) & 0xffff for i in range(32771)]
+            (root / "logo.mem").write_text("".join(f"{word:04x}\n" for word in words))
+            (root / "logo_size.vh").write_text(
+                f"localparam integer LOGO_ROM_WORDS = {len(words)};\n"
+            )
+            prepare(root)
+            main = (root / "build" / "logo_main.mem").read_text().splitlines()
+            tails = [
+                (root / "build" / f"logo_tail{i}.mem").read_text().splitlines()
+                for i in range(4)
+            ]
+            self.assertEqual([int(word, 16) for word in main], words[:32768])
+            self.assertTrue(all(len(tail) == 4096 for tail in tails))
+            reconstructed = [
+                sum(int(tails[i][addr], 16) << (4 * i) for i in range(4))
+                for addr in range(4096)
+            ]
+            self.assertEqual(reconstructed, words[32768:] + [0] * (4096 - 3))
+            before = [(root / "build" / f"logo_tail{i}.mem").read_bytes() for i in range(4)]
+            prepare(root)
+            self.assertEqual(before, [(root / "build" / f"logo_tail{i}.mem").read_bytes() for i in range(4)])
+
+    def test_invalid_assets_fail_and_large_rom_uses_original(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "logo_size.vh").write_text("localparam integer LOGO_ROM_WORDS = 2;\n")
+            (root / "logo.mem").write_text("1234\n")
+            with self.assertRaisesRegex(ValueError, "length"):
+                prepare(root)
+            (root / "logo.mem").write_text("1234\n10000\n")
+            with self.assertRaisesRegex(ValueError, "hexadecimal"):
+                prepare(root)
+            (root / "logo_size.vh").write_text("localparam integer LOGO_ROM_WORDS = 36865;\n")
+            (root / "logo.mem").write_text("0000\n" * 36865)
+            prepare(root)
+            self.assertFalse((root / "build").exists())
+
 
 class GenerateLogoTest(unittest.TestCase):
     def test_separate_sizes_share_palette_and_preserve_aspect(self):

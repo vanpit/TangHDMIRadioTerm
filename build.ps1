@@ -13,6 +13,8 @@ foreach ($asset in @('logo.mem', 'logo_size.vh', 'palette.mem')) {
 }
 
 New-Item -ItemType Directory -Force build | Out-Null
+& python .\prepare_logo_rom.py
+if ($LASTEXITCODE -ne 0) { throw 'Logo ROM preparation failed' }
 $ProjectPath = (Resolve-Path 'TangHDMIRadioTerm.gprj').Path.Replace('\', '/')
 $Command = "open_project $ProjectPath; set_option -place_option 2; set_option -route_option 2; run all"
 $Command | & $GwSh

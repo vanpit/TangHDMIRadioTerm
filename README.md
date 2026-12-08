@@ -78,6 +78,11 @@ sizes and their shared 64-color palette from the PNG with Pillow if needed:
 python .\generate_logo.py 'C:\path\to\SQ8MSX_round_logo_QRZ.png'
 ```
 
+The build and simulation scripts use Python to derive ROM bank files in
+`build` from `logo.mem`; run `python .\prepare_logo_rom.py` first when building
+the Gowin project or invoking simulations directly. Logos larger than 36864
+words use the original single-ROM implementation.
+
 With Pillow installed, test the logo generator using:
 
 ```powershell

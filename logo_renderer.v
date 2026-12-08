@@ -26,12 +26,10 @@ module logo_renderer(
     output wire [23:0] logo_rgb
 );
     `include "logo_size.vh"
-    (* ram_style = "block" *) reg [15:0] logo_rom [0:LOGO_ROM_WORDS-1];
     (* ram_style = "block" *) reg [5:0] line_pixels [0:2047];
     reg [23:0] palette [0:63];
 
     initial begin
-        $readmemh("logo.mem", logo_rom);
         $readmemh("palette.mem", palette);
     end
 
@@ -42,7 +40,49 @@ module logo_renderer(
                      DEC_RUN = 4, DEC_WRITE = 5;
     reg [2:0] decoder_state = DEC_IDLE;
     reg [15:0] rom_address = 0;
-    reg [15:0] rom_data;
+    wire [15:0] rom_data;
+
+    generate
+        if (LOGO_ROM_WORDS <= 36864) begin : compact_rom
+            (* ram_style = "block" *) reg [15:0] main_rom [0:32767];
+            (* ram_style = "block" *) reg [3:0] tail0 [0:4095];
+            (* ram_style = "block" *) reg [3:0] tail1 [0:4095];
+            (* ram_style = "block" *) reg [3:0] tail2 [0:4095];
+            (* ram_style = "block" *) reg [3:0] tail3 [0:4095];
+            reg [15:0] main_data;
+            reg [3:0] tail0_data, tail1_data, tail2_data, tail3_data;
+            reg bank_data;
+
+            initial begin
+                $readmemh("build/logo_main.mem", main_rom);
+                $readmemh("build/logo_tail0.mem", tail0);
+                $readmemh("build/logo_tail1.mem", tail1);
+                $readmemh("build/logo_tail2.mem", tail2);
+                $readmemh("build/logo_tail3.mem", tail3);
+            end
+
+            always @(posedge clk) begin
+                bank_data <= rom_address[15];
+                if (!rom_address[15])
+                    main_data <= main_rom[rom_address[14:0]];
+                if (rom_address[15]) begin
+                    tail0_data <= tail0[rom_address[11:0]];
+                    tail1_data <= tail1[rom_address[11:0]];
+                    tail2_data <= tail2[rom_address[11:0]];
+                    tail3_data <= tail3[rom_address[11:0]];
+                end
+            end
+            assign rom_data = bank_data
+                ? {tail3_data, tail2_data, tail1_data, tail0_data} : main_data;
+        end else begin : full_rom
+            (* ram_style = "block" *) reg [15:0] memory [0:LOGO_ROM_WORDS-1];
+            reg [15:0] data;
+            initial $readmemh("logo.mem", memory);
+            always @(posedge clk)
+                data <= memory[rom_address];
+            assign rom_data = data;
+        end
+    endgenerate
     reg [9:0] run_remaining = 0;
     reg [5:0] run_color = 0;
     reg [9:0] write_x = 0;
@@ -61,7 +101,6 @@ module logo_renderer(
         : line_valid0 && line_y0 == y && line_corner0 == logo_corner;
 
     always @(posedge clk) begin
-        rom_data <= logo_rom[rom_address];
         if (!reset && decoder_state == DEC_WRITE)
             line_pixels[{write_bank, write_x}] <= run_color;
     end

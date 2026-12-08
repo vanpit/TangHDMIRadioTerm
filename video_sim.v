@@ -2,6 +2,9 @@
 `default_nettype none
 
 module video_sim;
+    `include "logo_size.vh"
+    reg [15:0] logo_reference [0:LOGO_ROM_WORDS-1];
+    initial $readmemh("logo.mem", logo_reference);
     reg clk = 0;
     reg reset = 0;
     reg [127:0] callsign = {16{8'h20}};
@@ -87,6 +90,35 @@ module video_sim;
         .spectrum_fresh_frame(spectrum_fresh_frame),
         .hsync(hsync), .vsync(vsync), .active(active), .rgb(rgb)
     );
+
+    generate
+        if (LOGO_ROM_WORDS <= 36864) begin : test_rom
+            task write_word;
+                input integer address;
+                input [15:0] value;
+                begin
+                    logo_reference[address] = value;
+                    if (address < 32768)
+                        dut.logo.compact_rom.main_rom[address] = value;
+                    else begin
+                        dut.logo.compact_rom.tail0[address - 32768] = value[3:0];
+                        dut.logo.compact_rom.tail1[address - 32768] = value[7:4];
+                        dut.logo.compact_rom.tail2[address - 32768] = value[11:8];
+                        dut.logo.compact_rom.tail3[address - 32768] = value[15:12];
+                    end
+                end
+            endtask
+        end else begin : test_rom
+            task write_word;
+                input integer address;
+                input [15:0] value;
+                begin
+                    logo_reference[address] = value;
+                    dut.logo.full_rom.memory[address] = value;
+                end
+            endtask
+        end
+    endgenerate
 
     function [23:0] expand332;
         input [7:0] c;
@@ -180,7 +212,7 @@ module video_sim;
             size = corner ? 150 : 600;
             dut.timing.x = 0;
             dut.timing.y = top + row - 1;
-            address = dut.logo.logo_rom[(corner ? 600 : 0) + row];
+            address = logo_reference[(corner ? 600 : 0) + row];
             run_left = 0;
             index = 0;
             for (cycle = 0; cycle < 3 * 1650 + 10; cycle = cycle + 1) begin
@@ -192,7 +224,7 @@ module video_sim;
                     expected_active = expected_x < 1280 && expected_y < 720;
                     expected_rgb = 0;
                     if (expected_x == 0 && expected_y < top + size) begin
-                        address = dut.logo.logo_rom[(corner ? 600 : 0) +
+                        address = logo_reference[(corner ? 600 : 0) +
                                                     expected_y - top];
                         run_left = 0;
                     end
@@ -200,8 +232,8 @@ module video_sim;
                         expected_x >= left && expected_x < left + size &&
                         expected_y >= top && expected_y < top + size) begin
                         if (run_left == 0) begin
-                            run_left = dut.logo.logo_rom[address] >> 6;
-                            index = dut.logo.logo_rom[address] & 63;
+                            run_left = logo_reference[address] >> 6;
+                            index = logo_reference[address] & 63;
                             address = address + 1;
                         end
                         expected_rgb = dut.logo.palette[index];
@@ -571,10 +603,10 @@ module video_sim;
         // The row still fits within the 1650-cycle decode budget.
         for (memory_index = 0; memory_index < 64; memory_index = memory_index + 1)
             dut.logo.palette[memory_index] = 24'h010101 * memory_index;
-        dut.logo.logo_rom[599] = dut.logo.LOGO_ROM_WORDS - 600;
+        test_rom.write_word(599, LOGO_ROM_WORDS - 600);
         for (memory_index = 0; memory_index < 600; memory_index = memory_index + 1)
-            dut.logo.logo_rom[dut.logo.LOGO_ROM_WORDS - 600 + memory_index] =
-                16'd64 + (memory_index % 63 + 1);
+            test_rom.write_word(LOGO_ROM_WORDS - 600 + memory_index,
+                                16'd64 + (memory_index % 63 + 1));
         check_logo_line(599, 0);
 
         $display("PASS: callsign rendering, rounded frame, logo sampling, spectrum visibility, and pipeline alignment");
