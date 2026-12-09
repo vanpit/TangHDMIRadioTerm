@@ -38,6 +38,17 @@ module video #(
     input wire [4:0] alert_length,
     input wire [23:0] alert_color,
     input wire alert_phase,
+    input wire status_panel_config_toggle,
+    output reg status_panel_config_ack_toggle = 0,
+    input wire status_panel_visible,
+    input wire [4:0] status_panel_count,
+    output reg status_panel_read_bank = 0,
+    output wire [3:0] status_order_address,
+    input wire [3:0] status_order_data,
+    output wire [3:0] status_descriptor_address,
+    input wire [87:0] status_descriptor,
+    output wire [7:0] status_text_address,
+    input wire [7:0] status_text_data,
     input wire main_config_toggle,
     output reg main_config_ack_toggle = 0,
     input wire packet_ready_toggle,
@@ -163,6 +174,12 @@ module video #(
     reg [127:0] alert_pixel = {16{8'h20}};
     reg [4:0] alert_length_pixel = 0;
     reg [23:0] alert_color_pixel = 24'hff0000;
+    reg status_panel_meta = 0;
+    reg status_panel_sync = 0;
+    reg status_panel_seen = 0;
+    reg status_panel_pending = 0;
+    reg status_panel_visible_pixel = 0;
+    reg [4:0] status_panel_count_pixel = 0;
     reg main_text_copy_pending = 0;
     reg main_text_copy_active = 0;
     reg [3:0] main_text_copy_index = 0;
@@ -414,6 +431,36 @@ module video #(
     wire [11:0] notch_x, notch_x_left, notch_x_right;
     wire spectrum_contour_enable;
     wire [11:0] contour_x_left, contour_x_right;
+    wire [11:0] status_panel_clip_left, status_panel_clip_top;
+    wire [11:0] status_panel_clip_right, status_panel_clip_bottom;
+
+    always @(posedge clk) begin
+        if (reset) begin
+            status_panel_meta <= 0;
+            status_panel_sync <= 0;
+            status_panel_seen <= 0;
+            status_panel_pending <= 0;
+            status_panel_visible_pixel <= 0;
+            status_panel_count_pixel <= 0;
+            status_panel_read_bank <= 0;
+            status_panel_config_ack_toggle <= 0;
+        end else begin
+            status_panel_meta <= status_panel_config_toggle;
+            status_panel_sync <= status_panel_meta;
+            if (status_panel_sync != status_panel_seen) begin
+                status_panel_seen <= status_panel_sync;
+                status_panel_pending <= 1;
+            end
+            if (status_panel_pending && vblank &&
+                (y != v_total - 1'b1 || x < h_active)) begin
+                status_panel_visible_pixel <= status_panel_visible;
+                status_panel_count_pixel <= status_panel_count;
+                status_panel_read_bank <= status_panel_seen;
+                status_panel_pending <= 0;
+                status_panel_config_ack_toggle <= status_panel_seen;
+            end
+        end
+    end
 
     video_layout layout (
         .clk(clk), .reset(reset), .vblank(vblank),
@@ -468,7 +515,11 @@ module video #(
         .spectrum_notch_enable(spectrum_notch_enable),
         .notch_x(notch_x), .notch_x_left(notch_x_left), .notch_x_right(notch_x_right),
         .spectrum_contour_enable(spectrum_contour_enable),
-        .contour_x_left(contour_x_left), .contour_x_right(contour_x_right)
+        .contour_x_left(contour_x_left), .contour_x_right(contour_x_right),
+        .status_panel_clip_left(status_panel_clip_left),
+        .status_panel_clip_top(status_panel_clip_top),
+        .status_panel_clip_right(status_panel_clip_right),
+        .status_panel_clip_bottom(status_panel_clip_bottom)
     );
 
     wire text_on_s2;
@@ -750,6 +801,21 @@ module video #(
         .logo_on(logo_on_s10), .logo_rgb(logo_rgb_s10)
     );
 
+    wire status_panel_on_s2;
+    wire [23:0] status_panel_rgb_s2;
+    status_panel_line_renderer status_panel (
+        .clk(clk), .reset(reset), .x(x), .h_active(h_active), .next_y(y_next),
+        .panel_visible(status_panel_visible_pixel),
+        .panel_count(status_panel_count_pixel),
+        .clip_left(status_panel_clip_left), .clip_top(status_panel_clip_top),
+        .clip_right(status_panel_clip_right), .clip_bottom(status_panel_clip_bottom),
+        .order_address(status_order_address), .order_data(status_order_data),
+        .descriptor_address(status_descriptor_address), .descriptor(status_descriptor),
+        .text_address(status_text_address), .text_data(status_text_data),
+        .pixel_on(status_panel_on_s2),
+        .color(status_panel_rgb_s2)
+    );
+
     reg packet_ready_sync0 = 0;
     reg packet_ready_sync1 = 0;
     reg packet_ready_seen = 0;
@@ -819,12 +885,14 @@ module video #(
     reg [N-1:3] freq_d = 0;
     reg [N-1:3] alert_d = 0;
     reg [N-1:3] status_d = 0;
+    reg [N-1:3] status_panel_d = 0;
     reg [N-1:2] border_d = 0;
     reg [N-1:2] fill_d = 0;
     reg [N-1:3] spectrum_section_d = 0;
     reg [7:0] text_color_d [3:N-1];
     reg [23:0] freq_color_d [1:N-1];
     reg [23:0] alert_color_d [1:N-1];
+    reg [23:0] status_panel_color_d [3:N-1];
     reg [23:0] spectrum_section_rgb_d [3:N-1];
     integer i;
 
@@ -837,6 +905,8 @@ module video #(
         end
         for (i = 3; i <= N - 1; i = i + 1)
             spectrum_section_rgb_d[i] = 0;
+        for (i = 3; i <= N - 1; i = i + 1)
+            status_panel_color_d[i] = 0;
     end
 
     // The logo branch leaves its renderer at a fixed stage; pad it out when
@@ -882,6 +952,7 @@ module video #(
             freq_d <= 0;
             alert_d <= 0;
             status_d <= 0;
+            status_panel_d <= 0;
             border_d <= 0;
             fill_d <= 0;
             spectrum_section_d <= 0;
@@ -893,6 +964,8 @@ module video #(
             end
             for (i = 3; i <= N - 1; i = i + 1)
                 spectrum_section_rgb_d[i] <= 0;
+            for (i = 3; i <= N - 1; i = i + 1)
+                status_panel_color_d[i] <= 0;
         end else begin
             hsync_d <= {hsync_d[N-2:1], hsync_now};
             vsync_d <= {vsync_d[N-2:1], vsync_now};
@@ -901,6 +974,7 @@ module video #(
             freq_d <= {freq_d[N-2:3], freq_on_s2};
             alert_d <= {alert_d[N-2:3], alert_on_s2 && alert_phase_frame};
             status_d <= {status_d[N-2:3], status_on_s2};
+            status_panel_d <= {status_panel_d[N-2:3], status_panel_on_s2};
             border_d <= {border_d[N-2:2], border_s1};
             fill_d <= {fill_d[N-2:2], fill_s1};
             spectrum_section_d <= {spectrum_section_d[N-2:3], spectrum_section_on_s3};
@@ -910,6 +984,9 @@ module video #(
             text_color_d[3] <= text_color_s2;
             for (i = 4; i <= N - 1; i = i + 1)
                 text_color_d[i] <= text_color_d[i-1];
+            status_panel_color_d[3] <= status_panel_rgb_s2;
+            for (i = 4; i <= N - 1; i = i + 1)
+                status_panel_color_d[i] <= status_panel_color_d[i-1];
             freq_color_d[1] <= frequency_color_pixel;
             alert_color_d[1] <= alert_color_pixel;
             for (i = 2; i <= N - 1; i = i + 1) begin
@@ -919,7 +996,8 @@ module video #(
             hsync <= hsync_d[N-1];
             vsync <= vsync_d[N-1];
             active <= active_d[N-1];
-            rgb <= status_d[N-1] ? (sdram_frame == 2 ? 24'h00ff00 :
+            rgb <= status_panel_d[N-1] ? status_panel_color_d[N-1] :
+                   status_d[N-1] ? (sdram_frame == 2 ? 24'h00ff00 :
                                      sdram_frame == 3 ? 24'hff0000 : 24'hffffff) :
                    text_d[N-1] ? expand332(text_color_d[N-1]) :
                    freq_d[N-1] ? freq_color_d[N-1] :

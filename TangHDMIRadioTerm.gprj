@@ -36,6 +36,9 @@
         <File path="device_id_response.v" type="file.verilog" enable="1"/>
         <File path="uart_activity_led.v" type="file.verilog" enable="1"/>
         <File path="callsign_protocol.v" type="file.verilog" enable="1"/>
+        <File path="status_panel_banked_protocol.v" type="file.verilog" enable="1"/>
+        <File path="status_panel_banked_memory.v" type="file.verilog" enable="1"/>
+        <File path="status_panel_line_renderer.v" type="file.verilog" enable="1"/>
         <File path="tangnano20k.cst" type="file.cst" enable="1"/>
         <File path="TangHDMIRadioTerm.sdc" type="file.sdc" enable="1"/>
     </FileList>

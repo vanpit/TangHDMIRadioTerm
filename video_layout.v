@@ -102,7 +102,11 @@ module video_layout(
     output reg spectrum_contour_enable = 0,
     output reg [11:0] contour_x = 12'd640,
     output reg [11:0] contour_x_left = 12'd608,
-    output reg [11:0] contour_x_right = 12'd672
+    output reg [11:0] contour_x_right = 12'd672,
+    output reg [11:0] status_panel_clip_left = 12'd16,
+    output reg [11:0] status_panel_clip_top = 12'd16,
+    output reg [11:0] status_panel_clip_right = 12'd1040,
+    output reg [11:0] status_panel_clip_bottom = 12'd208
 );
     localparam [11:0] LOGO_CORNER_SIZE = 12'd150;
     localparam [11:0] LOGO_CENTER_SIZE = 12'd600;
@@ -241,6 +245,18 @@ module video_layout(
             alert_top <= s2_alert_top;
             status_left <= 12'd16;
             status_top <= 12'd4;
+            status_panel_clip_left <= 12'd16;
+            status_panel_clip_top <= 12'd16;
+            if (s2_corner && s2_logo_left <= 12'd1040)
+                status_panel_clip_right <= s2_logo_left == 0 ? 0 : s2_logo_left - 1'b1;
+            else
+                status_panel_clip_right <= 12'd1040;
+            if (!s2_corner && s2_logo_top < s2_alert_top && s2_logo_top < 12'd208)
+                status_panel_clip_bottom <= s2_logo_top;
+            else if (s2_alert_top < 12'd208)
+                status_panel_clip_bottom <= s2_alert_top;
+            else
+                status_panel_clip_bottom <= 12'd208;
         end
     end
 
