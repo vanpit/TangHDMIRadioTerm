@@ -8,8 +8,9 @@ optimization raised routed pixel Fmax from 76.604 to 86.485 MHz. Gowin
 reports no setup or hold violations on analyzed endpoints, but not every
 clock or external interface is covered by the existing constraints.
 Multi-seed post-route evidence is unavailable: the independent nextpnr
-flow cannot find a legal placement. An old `build/radio_callsign.fs` must
-not be assumed to correspond to the current source.
+flow cannot find a legal placement. The subsequent EX3791 cleanup achieves
+83.544 MHz after routing; see the comparison below. A hardware-test image
+must be identified by its source commit rather than an unlabelled old file.
 
 ## Old critical paths and resources
 
@@ -97,19 +98,19 @@ The baseline, initial failure and refactored builds are separate Gowin
 implementation runs; all figures below are final routed results, not
 placement estimates. Register counts include I/O registers.
 
-| Metric | Baseline | Failed panel | Banked panel | Optimized |
-|---|---:|---:|---:|---:|
-| LUT | 6782 | 13830 | 8221 | 8252 |
-| ALU | 1326 | 1371 | 1694 | 1718 |
-| Registers | 6775 | 10965 | 7444 | 7530 |
-| BSRAM | 44/46 | 45/46 | 44/46 | 44/46 |
-| SSRAM | 57 | 54 | 180 | 180 |
-| CLS | 7191 | 9716 | 8451 | 8483 |
-| Pixel Fmax, required 74.250 MHz | 87.270 MHz | 38.602 MHz | 76.604 MHz | 86.485 MHz |
-| `clk` Fmax, required 27 MHz | 77.284 MHz | 35.563 MHz | 62.977 MHz | 64.613 MHz |
-| Memory Fmax, required 27 MHz | 126.266 MHz | 95.282 MHz | 132.162 MHz | 121.392 MHz |
-| Worst pixel setup slack | +2.009 ns | -12.437 ns | +0.414 ns | +1.905 ns |
-| Setup TNS | 0 ns | -468.807 ns | 0 ns | 0 ns |
+| Metric | Baseline | Failed panel | Banked panel | Optimized `1af2728` | EX3791 cleanup |
+|---|---:|---:|---:|---:|---:|
+| LUT | 6782 | 13830 | 8221 | 8252 | 8316 |
+| ALU | 1326 | 1371 | 1694 | 1718 | 1719 |
+| Registers | 6775 | 10965 | 7444 | 7530 | 7530 |
+| BSRAM | 44/46 | 45/46 | 44/46 | 44/46 | 44/46 |
+| SSRAM | 57 | 54 | 180 | 180 | 180 |
+| CLS | 7191 | 9716 | 8451 | 8483 | 8554 |
+| Pixel Fmax, required 74.250 MHz | 87.270 MHz | 38.602 MHz | 76.604 MHz | 86.485 MHz | 83.544 MHz |
+| `clk` Fmax, required 27 MHz | 77.284 MHz | 35.563 MHz | 62.977 MHz | 64.613 MHz | 65.170 MHz |
+| Memory Fmax, required 27 MHz | 126.266 MHz | 95.282 MHz | 132.162 MHz | 121.392 MHz | 114.509 MHz |
+| Worst pixel setup slack | +2.009 ns | -12.437 ns | +0.414 ns | +1.905 ns | +1.498 ns |
+| Setup TNS | 0 ns | -468.807 ns | 0 ns | 0 ns | 0 ns |
 
 The optimized run reports worst hold slack +0.074 ns, zero hold TNS and no
 violated setup or hold endpoints. An intermediate inferred line buffer used
@@ -135,11 +136,38 @@ automatic PLL clocks likewise report no paths. External SDRAM I/O timing is
 not fully constrained. Therefore the report cannot establish that *all*
 hardware timing requirements are met, despite the passing analyzed paths.
 
+## EX3791 width cleanup
+
+The 36 new warnings in `1af2728` were intentional low-bit truncations,
+not observed functional errors. The following edits make the intended width
+explicit without widening registers, disabling warnings or changing pipeline
+latency:
+
+| Occurrences | Expression | Range and correction |
+|---:|---|---|
+| 32 | Text RAM write address | Two banks and 16 generated slots share the same subtraction. Writes occur only at offsets 11 through 26, giving addresses 0 through 15. Subtracting the low four offset bits modulo 16 gives the same four-bit result. |
+| 1 | Expected payload length | At most 16 records of 27 bytes plus the four-byte header fit in a valid payload (436 bytes). The constant is explicitly 16-bit. |
+| 1 | Next overlap-check pair index | The assignment occurs only when `pair_i + 2 < pending_count <= 16`, so the result is at most 15. The constant is explicitly five-bit. |
+| 1 | Next sorted-object read address | The assignment is used only when another object remains; a valid panel has at most 16 objects, so the next address is at most 15. The low four bits are incremented explicitly. |
+| 1 | Right clipping boundary | The zero branch is explicitly 12-bit and subtraction is guarded against zero. The logo position and output are 12-bit; the guarded result fits. |
+
+The fresh routed Gowin build reports no EX3791 warning for these panel or
+layout expressions. Four unrelated pre-existing EX3791 warnings remain.
+Compared with `1af2728`, LUT increased by 64 and ALU by one, with unchanged
+registers and RAM; pixel Fmax decreased by 2.941 MHz. It remains above the
+mandatory 74.250 MHz but below the preferred 85 MHz target. The worst setup
+and hold slacks across *all analyzed paths* are +1.498 ns and +0.074 ns,
+respectively, so every analyzed domain has positive WNS. `clk`, `pixel_clk`
+and `memory_clk` each report zero setup and hold TNS and zero violated
+endpoints. These are final routed results, not estimates.
+
 ## Verification and limitations
 
 The complete final `simulate.ps1` run passed, including the existing regression
 suite, panel protocol and bank tests, video integration and three Python
 producer tests. The independent A/B renderer model checked 401,760 pixels.
+The bank test also reads the first and last characters of full-length text
+in both banks, including the last object slot.
 The renderer checks all six scales, all glyph rows,
 spacing, boundaries, clipping, visibility, colors, different lengths, equal
 X on different rows and up to 16 objects. Protocol tests exercise invalid
@@ -163,7 +191,6 @@ netlist, not the routed Gowin netlist in the comparison above.
 The Gowin log also warns that `clk_d` uses generic clock routing. Reported
 zero TNS covers analyzed paths only: PLL-generated/no-path clocks, OSER10
 fast clock, SDRAM external I/O and asynchronous CDC are not all established
-by these timing numbers. The 74.250 MHz constraint was not weakened. The
-conditional requirement for a hardware-test bitstream is therefore not
-established; the existing workspace bitstream was not replaced. Further
-clock/CDC review is needed before claiming full timing coverage.
+by these timing numbers. These limitations were also present in the baseline.
+The 74.250 MHz constraint was not weakened. The commit-labelled image is
+intended for controlled hardware tests, not full timing certification.

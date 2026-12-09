@@ -165,7 +165,7 @@ module status_panel_line_renderer(
                             prep_state <= 5;
                         end else begin
                             scan_index <= scan_index + 1'b1;
-                            order_address <= scan_index + 1'b1;
+                            order_address <= scan_index[3:0] + 4'd1;
                             prep_state <= 1;
                         end
                     end

@@ -204,7 +204,7 @@ module status_panel_banked_protocol #(
                     if (record_offset == 26) begin
                         record_offset <= 0;
                         record_number <= record_number + 1'b1;
-                        expected_payload <= expected_payload + 27;
+                        expected_payload <= expected_payload + 16'd27;
                     end else
                         record_offset <= record_offset + 1'b1;
                 end
@@ -261,7 +261,7 @@ module status_panel_banked_protocol #(
                             best_valid <= 0;
                         end else begin
                             pair_i <= pair_i + 1'b1;
-                            pair_j <= pair_i + 2;
+                            pair_j <= pair_i + 5'd2;
                             post_state <= 1;
                         end
                     end else begin

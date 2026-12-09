@@ -187,6 +187,13 @@ module status_panel_banked_sim;
             raw[11 + 27*j] = 17 + 50*(15-j);
             raw[12 + 27*j] = (17 + 50*(15-j)) >> 8;
         end
+        raw[13] = 200; raw[14] = 0; raw[20] = 16;
+        raw[13 + 27*15] = 64; raw[14 + 27*15] = 1;
+        raw[20 + 27*15] = 16;
+        for (i = 0; i < 16; i = i + 1) begin
+            raw[21 + i] = "A" + i;
+            raw[21 + 27*15 + i] = "a" + i;
+        end
         send_frame(0, 0);
         prepare_frame(1);
         raw[21] = "Z";
@@ -202,7 +209,9 @@ module status_panel_banked_sim;
         if (active_bank !== 1 || ack !== 1)
             $fatal(1, "bank did not commit on VBLANK");
         check_text(0, "A");
-        check_text(8'hf0, "P");
+        check_text(8'h0f, "P");
+        check_text(8'hf0, "a");
+        check_text(8'hff, "p");
         @(negedge pixel_clk); read_object = 5;
         repeat (2) @(posedge pixel_clk); #1;
         if (descriptor[23:8] !== 16'd517 ||
@@ -238,13 +247,16 @@ module status_panel_banked_sim;
         if (request !== 1) $fatal(1, "truncated COBS frame accepted");
         check_text(0, "A");
 
-        prepare_frame(1); raw[21] = "Z";
+        prepare_frame(1); raw[20] = 16;
+        for (i = 0; i < 16; i = i + 1) raw[21 + i] = "Z" - i;
         send_frame(0, 1);
         if (request !== 0 || active_bank !== 1)
             $fatal(1, "second frame changed bank before VBLANK");
         check_text(0, "A");
+        check_text(8'h0f, "P");
         commit();
         check_text(0, "Z");
+        check_text(8'h0f, "K");
         prepare_frame(0);
         send_frame(0, 1);
         if (request !== 1 || active_bank !== 0 || count !== 0)

@@ -248,7 +248,7 @@ module video_layout(
             status_panel_clip_left <= 12'd16;
             status_panel_clip_top <= 12'd16;
             if (s2_corner && s2_logo_left <= 12'd1040)
-                status_panel_clip_right <= s2_logo_left == 0 ? 0 : s2_logo_left - 1'b1;
+                status_panel_clip_right <= s2_logo_left == 0 ? 12'd0 : s2_logo_left - 12'd1;
             else
                 status_panel_clip_right <= 12'd1040;
             if (!s2_corner && s2_logo_top < s2_alert_top && s2_logo_top < 12'd208)

@@ -55,7 +55,7 @@ module status_panel_banked_memory(
                 wire enable_text = write_enable && write_bank == bank &&
                                    write_object == slot && write_offset >= 11 &&
                                    write_offset <= 26;
-                wire [3:0] text_write_address = write_offset - 5'd11;
+                wire [3:0] text_write_address = write_offset[3:0] - 4'd11;
                 RAM16SDP4 low (
                     .DO(text_bank[bank][slot][3:0]),
                     .DI(write_data[3:0]), .WAD(text_write_address),
