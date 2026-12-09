@@ -2,14 +2,18 @@
 
 // All client signals are synchronous to clk. A request is accepted when
 // valid && ready; exactly one done pulse follows, including for writes.
+// With READ_BURST_8, read addresses must be 32-byte aligned and each read
+// produces eight consecutive read_word_valid pulses, least-addressed first.
 module sdram_manager #(
     parameter integer CLOCK_HZ = 27000000,
-    parameter integer REFRESH_CYCLES = 200
+    parameter integer REFRESH_CYCLES = 200,
+    parameter integer READ_BURST_8 = 0
 ) (
     input wire clk, input wire clk_sdram, input wire reset,
     input wire valid, input wire write,
     input wire [22:0] address, input wire [7:0] write_data,
     output wire ready, output reg done, output reg [7:0] read_data,
+    output reg read_word_valid, output reg [31:0] read_word,
     output reg initialized,
     inout wire [31:0] SDRAM_DQ,
     output wire [10:0] SDRAM_A, output wire [1:0] SDRAM_BA,
@@ -20,16 +24,18 @@ module sdram_manager #(
     reg active;
     wire busy;
     wire [7:0] controller_data;
+    wire [31:0] controller_word;
+    wire controller_data_ready;
     wire refresh_due = refresh_count >= REFRESH_CYCLES;
     wire refresh = initialized && !busy && !active && refresh_due;
     assign ready = initialized && !busy && !active && !refresh_due;
     wire accept = valid && ready;
 
-    sdram #(.FREQ(CLOCK_HZ)) controller (
+    sdram #(.FREQ(CLOCK_HZ), .READ_BURST_8(READ_BURST_8)) controller (
         .clk(clk), .clk_sdram(clk_sdram), .resetn(!reset),
         .rd(accept && !write), .wr(accept && write), .refresh(refresh),
         .addr(address), .din(write_data), .dout(controller_data),
-        .dout32(), .data_ready(), .busy(busy),
+        .dout32(controller_word), .data_ready(controller_data_ready), .busy(busy),
         .SDRAM_DQ(SDRAM_DQ), .SDRAM_A(SDRAM_A), .SDRAM_BA(SDRAM_BA),
         .SDRAM_nCS(SDRAM_nCS), .SDRAM_nWE(SDRAM_nWE),
         .SDRAM_nRAS(SDRAM_nRAS), .SDRAM_nCAS(SDRAM_nCAS),
@@ -43,8 +49,13 @@ module sdram_manager #(
             active <= 0;
             done <= 0;
             read_data <= 0;
+            read_word_valid <= 0;
+            read_word <= 0;
         end else begin
             done <= 0;
+            read_word_valid <= controller_data_ready;
+            if (controller_data_ready)
+                read_word <= controller_word;
             if (!initialized && !busy)
                 initialized <= 1;
             if (!initialized || refresh)

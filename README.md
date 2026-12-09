@@ -23,10 +23,12 @@ LED0 (FPGA pin 15) indicates UART reception: it lights for 100 ms after each
 valid UART byte and remains lit while bytes arrive less than 100 ms apart. It
 does not indicate whether a complete protocol frame was accepted.
 
-The experimental SDRAM integration runs a destructive power-on memory test
-and displays its status at the top left. The memory interface timing has not
-yet been fully constrained or verified on hardware; see
-[`docs/sdram-integration.md`](docs/sdram-integration.md) before testing.
+The lower panel can alternatively display an SDR waterfall backed by SDRAM.
+The default remains the audio spectrum. The waterfall build is experimental:
+its SDRAM pin timing is not fully constrained and this implementation has not
+been verified on hardware. See
+[`docs/waterfall-uart-protocol.md`](docs/waterfall-uart-protocol.md) and
+[`docs/sdram-integration.md`](docs/sdram-integration.md).
 
 ## Renderer architecture
 

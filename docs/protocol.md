@@ -1,5 +1,8 @@
 # UART protocol
 
+The SDR waterfall extension and host implementation are documented in
+[waterfall-uart-protocol.md](waterfall-uart-protocol.md).
+
 ## Serial settings and wiring
 
 - Baud rate: **3000000**

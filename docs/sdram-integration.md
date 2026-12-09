@@ -1,5 +1,15 @@
 # Eksperymentalna integracja SDRAM
 
+## Zmiana na branchu wodospadu
+
+Produkcyjny `top.v` nie uruchamia już destrukcyjnego autotestu ani nie
+wyświetla jego statusu. Kontroler nadal inicjalizuje i odświeża pamięć;
+klient wodospadu korzysta z lokalnie dodanego trybu ośmiosłowowych burstów
+odczytu. Moduł autotestu i jego symulacja pozostają dostępne do testów.
+Poniższy opis i wyniki dotyczą historycznego buildu integracji z autotestem,
+nie bieżącego obrazu. Użytkownik potwierdził później przejście autotestu
+na fizycznym Tang Nano 20K; bieżący obraz nie był testowany sprzętowo.
+
 ## Status i ograniczenia
 
 Integracja jest eksperymentalna. Bitstream `build\radio_callsign.fs` został

@@ -19,6 +19,7 @@ module top #(
     output wire [3:0] O_sdram_dqm
 );
     wire serial_clk, pixel_clk, locked;
+    wire memory_clk, memory_clk_shifted, memory_locked;
     wire [7:0] received_byte;
     wire received_valid;
     wire identify_request;
@@ -66,6 +67,29 @@ module top #(
     wire [0:0] spectrum_read_bank;
     wire [7:0] spectrum_read_data;
     wire [10:0] spectrum_read_addr;
+    wire waterfall_config_toggle, waterfall_config_ack, waterfall_memory_ack;
+    wire waterfall_mode, waterfall_range_valid;
+    wire [3:0] waterfall_flags;
+    wire [7:0] waterfall_shade;
+    wire [31:0] waterfall_center, waterfall_left, waterfall_right, waterfall_range_id;
+    wire [15:0] waterfall_clear_revision;
+    wire [127:0] waterfall_label0, waterfall_label1, waterfall_label2;
+    wire [4:0] waterfall_length0, waterfall_length1, waterfall_length2;
+    wire waterfall_line_pending, waterfall_sample_write;
+    wire [15:0] waterfall_sequence;
+    wire [31:0] waterfall_line_range_id;
+    wire [10:0] waterfall_sample_address, waterfall_stage_address;
+    wire [7:0] waterfall_sample_data, waterfall_stage_data;
+    wire waterfall_line_release;
+    reg waterfall_release_meta = 0, waterfall_release_sync = 0;
+    wire waterfall_frame_toggle, waterfall_read_toggle, waterfall_request_bank;
+    wire [6:0] waterfall_read_row;
+    wire waterfall_read_ack, waterfall_read_has_data;
+    wire waterfall_display_bank, waterfall_buffer_write, waterfall_buffer_bank;
+    wire [8:0] waterfall_buffer_address;
+    wire [31:0] waterfall_buffer_data;
+    wire [10:0] waterfall_pixel_address;
+    wire [7:0] waterfall_pixel_data;
 
     uart_rx #(.CLK_HZ(27000000), .BAUD(UART_BAUD)) receiver (
         .clk(clk),
@@ -78,10 +102,16 @@ module top #(
         .clk(clk), .activity(received_valid), .led_n(uart_led_n)
     );
 
+    wire callsign_rx_valid;
+    uart_ascii_gate callsign_gate (
+        .clk(clk), .rx_data(received_byte), .rx_valid(received_valid),
+        .ascii_valid(callsign_rx_valid)
+    );
+
     callsign_protocol protocol (
         .clk(clk),
         .rx_data(received_byte),
-        .rx_valid(received_valid),
+        .rx_valid(callsign_rx_valid),
         .identify_request(identify_request),
         .callsign(callsign),
         .callsign_length(callsign_length),
@@ -93,6 +123,42 @@ module top #(
         .alert_color(alert_color), .alert_blink(alert_blink),
         .alert_phase(alert_phase),
         .config_update_toggle(main_config_update_toggle)
+    );
+
+    waterfall_config_protocol waterfall_config (
+        .clk(clk), .reset(!locked), .rx_data(received_byte), .rx_valid(received_valid),
+        .pixel_ack(waterfall_config_ack), .memory_ack(waterfall_memory_ack),
+        .config_toggle(waterfall_config_toggle), .display_mode(waterfall_mode),
+        .overlay_flags(waterfall_flags), .overlay_intensity(waterfall_shade),
+        .center(waterfall_center), .left(waterfall_left), .right(waterfall_right),
+        .range_id(waterfall_range_id), .range_valid(waterfall_range_valid),
+        .clear_revision(waterfall_clear_revision),
+        .label0(waterfall_label0), .label1(waterfall_label1), .label2(waterfall_label2),
+        .length0(waterfall_length0), .length1(waterfall_length1), .length2(waterfall_length2)
+    );
+    waterfall_protocol waterfall_receiver (
+        .clk(clk), .reset(!locked), .rx_data(received_byte), .rx_valid(received_valid),
+        .line_release(waterfall_release_sync), .line_pending(waterfall_line_pending),
+        .line_sequence(waterfall_sequence), .line_range_id(waterfall_line_range_id),
+        .sample_write(waterfall_sample_write), .sample_address(waterfall_sample_address),
+        .sample_data(waterfall_sample_data)
+    );
+    always @(posedge clk) begin
+        waterfall_release_meta <= waterfall_line_release;
+        waterfall_release_sync <= waterfall_release_meta;
+    end
+    waterfall_staging_buffer waterfall_staging (
+        .write_clk(clk), .write_enable(waterfall_sample_write),
+        .write_address(waterfall_sample_address), .write_data(waterfall_sample_data),
+        .read_clk(memory_clk), .read_address(waterfall_stage_address),
+        .read_data(waterfall_stage_data)
+    );
+    waterfall_line_buffer waterfall_lines (
+        .write_clk(memory_clk), .write_enable(waterfall_buffer_write),
+        .write_bank(waterfall_buffer_bank), .write_address(waterfall_buffer_address),
+        .write_data(waterfall_buffer_data), .read_clk(pixel_clk),
+        .read_bank(waterfall_display_bank), .read_address(waterfall_pixel_address),
+        .read_data(waterfall_pixel_data)
     );
 
     reg main_config_update_seen = 0;
@@ -195,7 +261,6 @@ module top #(
         .CLKOUT(pixel_clk)
     );
 
-    wire memory_clk, memory_clk_shifted, memory_locked;
     rPLL #(
         .FCLKIN("27"), .IDIV_SEL(1), .FBDIV_SEL(1), .ODIV_SEL(32),
         .PSDA_SEL("1000"), .DUTYDA_SEL("1000"), .DEVICE("GW2AR-18C")
@@ -212,34 +277,56 @@ module top #(
     end
     wire memory_reset = memory_reset_sync[1];
     wire memory_initialized, memory_ready, memory_done;
-    wire memory_valid, memory_write;
+    wire memory_valid, memory_write, memory_word_valid;
     wire [22:0] memory_address;
-    wire [7:0] memory_write_data, memory_read_data;
-    wire memory_testing, memory_passed, memory_failed;
-    sdram_manager memory (
+    wire [7:0] memory_write_data;
+    wire [31:0] memory_read_word;
+    sdram_manager #(.READ_BURST_8(1)) memory (
         .clk(memory_clk), .clk_sdram(memory_clk_shifted), .reset(memory_reset),
         .valid(memory_valid), .write(memory_write), .address(memory_address),
         .write_data(memory_write_data), .ready(memory_ready), .done(memory_done),
-        .read_data(memory_read_data), .initialized(memory_initialized),
+        .read_data(), .read_word_valid(memory_word_valid), .read_word(memory_read_word),
+        .initialized(memory_initialized),
         .SDRAM_DQ(IO_sdram_dq), .SDRAM_A(O_sdram_addr), .SDRAM_BA(O_sdram_ba),
         .SDRAM_nCS(O_sdram_cs_n), .SDRAM_nWE(O_sdram_wen_n),
         .SDRAM_nRAS(O_sdram_ras_n), .SDRAM_nCAS(O_sdram_cas_n),
         .SDRAM_CLK(O_sdram_clk), .SDRAM_CKE(O_sdram_cke), .SDRAM_DQM(O_sdram_dqm)
     );
-    sdram_selftest memory_test (
+    waterfall_memory_bridge waterfall_memory_path (
         .clk(memory_clk), .reset(memory_reset), .initialized(memory_initialized),
-        .valid(memory_valid), .write(memory_write), .address(memory_address),
-        .write_data(memory_write_data), .ready(memory_ready), .done(memory_done),
-        .read_data(memory_read_data), .started(memory_testing),
-        .passed(memory_passed), .failed(memory_failed)
+        .config_toggle(waterfall_config_toggle), .config_range_id(waterfall_range_id),
+        .config_range_valid(waterfall_range_valid),
+        .config_clear_revision(waterfall_clear_revision), .config_ack(waterfall_memory_ack),
+        .frame_toggle(waterfall_frame_toggle),
+        .read_toggle(waterfall_read_toggle), .read_row(waterfall_read_row),
+        .read_bank(waterfall_request_bank), .read_ack(waterfall_read_ack),
+        .read_has_data(waterfall_read_has_data),
+        .line_pending(waterfall_line_pending), .line_range_id(waterfall_line_range_id),
+        .line_release(waterfall_line_release),
+        .stage_address(waterfall_stage_address), .stage_data(waterfall_stage_data),
+        .buffer_write(waterfall_buffer_write), .buffer_bank(waterfall_buffer_bank),
+        .buffer_address(waterfall_buffer_address), .buffer_data(waterfall_buffer_data),
+        .memory_valid(memory_valid), .memory_write(memory_write),
+        .memory_address(memory_address), .memory_write_data(memory_write_data),
+        .memory_ready(memory_ready), .memory_done(memory_done),
+        .read_word_valid(memory_word_valid), .read_word(memory_read_word)
     );
+    reg waterfall_online_meta = 0, waterfall_online = 0;
+    always @(posedge pixel_clk) begin
+        if (pixel_reset) begin
+            waterfall_online_meta <= 0;
+            waterfall_online <= 0;
+        end else begin
+            waterfall_online_meta <= memory_initialized && !memory_reset;
+            waterfall_online <= waterfall_online_meta;
+        end
+    end
 
     wire hs, vs, active;
     wire [23:0] rgb;
-    video #(.SDRAM_STATUS_ENABLE(1)) picture (
+    video #(.WATERFALL_ENABLE(1)) picture (
         .clk(pixel_clk), .reset(pixel_reset),
-        .sdram_testing(memory_testing), .sdram_passed(memory_passed),
-        .sdram_failed(memory_failed),
+        .sdram_testing(1'b0), .sdram_passed(1'b0), .sdram_failed(1'b0),
         .h_active(12'd1280), .h_total(12'd1650),
         .h_sync_start(12'd1390), .h_sync_end(12'd1430),
         .h_sync_positive(1'b1),
@@ -274,6 +361,22 @@ module top #(
         .spectrum_read_addr(spectrum_read_addr),
         .spectrum_amplitude(spectrum_read_data),
         .spectrum_fresh_frame(spectrum_fresh_frame),
+        .waterfall_config_toggle(waterfall_config_toggle),
+        .waterfall_memory_ack(waterfall_memory_ack),
+        .waterfall_config_ack(waterfall_config_ack), .waterfall_mode(waterfall_mode),
+        .waterfall_flags(waterfall_flags), .waterfall_shade(waterfall_shade),
+        .waterfall_center(waterfall_center), .waterfall_left(waterfall_left),
+        .waterfall_right(waterfall_right), .waterfall_label0(waterfall_label0),
+        .waterfall_label1(waterfall_label1), .waterfall_label2(waterfall_label2),
+        .waterfall_length0(waterfall_length0), .waterfall_length1(waterfall_length1),
+        .waterfall_length2(waterfall_length2), .waterfall_memory_online(waterfall_online),
+        .waterfall_read_ack(waterfall_read_ack),
+        .waterfall_read_has_data(waterfall_read_has_data),
+        .waterfall_frame_toggle(waterfall_frame_toggle),
+        .waterfall_read_toggle(waterfall_read_toggle), .waterfall_read_row(waterfall_read_row),
+        .waterfall_read_bank(waterfall_request_bank),
+        .waterfall_display_bank(waterfall_display_bank),
+        .waterfall_read_address(waterfall_pixel_address), .waterfall_intensity(waterfall_pixel_data),
         .hsync(hs), .vsync(vs),
         .active(active), .rgb(rgb)
     );

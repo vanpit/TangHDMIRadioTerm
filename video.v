@@ -10,7 +10,8 @@
 // sampling pipeline needs 11 cycles, which is the minimum (and default).
 module video #(
     parameter PIPELINE_DELAY = 11,
-    parameter SDRAM_STATUS_ENABLE = 0
+    parameter SDRAM_STATUS_ENABLE = 0,
+    parameter WATERFALL_ENABLE = 0
 )(
     input wire clk,
     input wire reset,
@@ -64,6 +65,19 @@ module video #(
     output wire [10:0] spectrum_read_addr,
     input wire [7:0] spectrum_amplitude,
     input wire spectrum_fresh_frame,
+    input wire waterfall_config_toggle, input wire waterfall_memory_ack,
+    output wire waterfall_config_ack,
+    input wire waterfall_mode, input wire [3:0] waterfall_flags,
+    input wire [7:0] waterfall_shade,
+    input wire [31:0] waterfall_center, waterfall_left, waterfall_right,
+    input wire [127:0] waterfall_label0, waterfall_label1, waterfall_label2,
+    input wire [4:0] waterfall_length0, waterfall_length1, waterfall_length2,
+    input wire waterfall_memory_online,
+    input wire waterfall_read_ack, input wire waterfall_read_has_data,
+    output wire waterfall_frame_toggle, output wire waterfall_read_toggle,
+    output wire [6:0] waterfall_read_row, output wire waterfall_read_bank,
+    output wire waterfall_display_bank, output wire [10:0] waterfall_read_address,
+    input wire [7:0] waterfall_intensity,
     output reg hsync,
     output reg vsync,
     output reg active,
@@ -125,6 +139,7 @@ module video #(
     wire [11:0] spectrum_scale_top, spectrum_filter_top;
     wire [11:0] scale_x0, scale_x05, scale_x1, scale_x15, scale_x2;
     wire [11:0] scale_x25, scale_x3, scale_x35, scale_x4;
+    wire [11:0] rf_scale_x0, rf_scale_x1, rf_scale_x2;
     wire [11:0] grid_x0, grid_x05, grid_x1, grid_x15, grid_x2;
     wire [11:0] grid_x25, grid_x3, grid_x35, grid_x4;
     wire [11:0] grid_y0, grid_y1, grid_y2, grid_y3, grid_y4;
@@ -500,14 +515,143 @@ module video #(
         .pixel_on(alert_on_s2), .color()
     );
 
+    wire waterfall_mode_pixel;
+    wire [7:0] rf_text_char;
+    wire [5:0] rf_text_address;
+    wire [4:0] rf_length0, rf_length1, rf_length2;
+    wire waterfall_on_s2;
+    wire [23:0] waterfall_rgb_s2;
+    wire panel_enable = waterfall_mode_pixel ? normal_mode_sync : spectrum_display_enable;
+    generate if (WATERFALL_ENABLE) begin : waterfall
+        reg config_meta = 0, config_sync = 0;
+        reg memory_ack_meta = 0, memory_ack_sync = 0;
+        reg config_ack = 0, mode_pixel = 0, mode_pending = 0;
+        reg [3:0] flags = 0;
+        reg [7:0] shade = 0;
+        reg [31:0] center = 0, left = 0, right = 0;
+        reg [4:0] length0 = 0, length1 = 0, length2 = 0;
+        reg copy_active = 0;
+        reg [5:0] copy_index = 0;
+        reg [7:0] copy_byte;
+        wire center_visible, left_visible, right_visible, shade_visible;
+        wire [11:0] center_x, left_x, right_x;
+        wire display_bank, display_valid;
+
+        always @* begin
+            case (copy_index[5:4])
+                0: copy_byte = waterfall_label0[127 - copy_index[3:0] * 8 -: 8];
+                1: copy_byte = waterfall_label1[127 - copy_index[3:0] * 8 -: 8];
+                default: copy_byte = waterfall_label2[127 - copy_index[3:0] * 8 -: 8];
+            endcase
+        end
+        spectrum_text_memory rf_text_store (
+            .clk(clk), .write_enable(copy_active), .write_address(copy_index),
+            .write_data(copy_byte), .read_address(rf_text_address),
+            .read_data(rf_text_char)
+        );
+        always @(posedge clk) begin
+            if (reset) begin
+                config_meta <= 0; config_sync <= 0;
+                memory_ack_meta <= 0; memory_ack_sync <= 0;
+                config_ack <= 0; mode_pixel <= 0; mode_pending <= 0;
+                flags <= 0; shade <= 0;
+                center <= 0; left <= 0; right <= 0;
+                length0 <= 0; length1 <= 0; length2 <= 0;
+                copy_active <= 0; copy_index <= 0;
+            end else begin
+                config_meta <= waterfall_config_toggle;
+                config_sync <= config_meta;
+                memory_ack_meta <= waterfall_memory_ack;
+                memory_ack_sync <= memory_ack_meta;
+                if (!copy_active && config_sync != config_ack &&
+                    memory_ack_sync == config_sync && waterfall_memory_online &&
+                    vblank && y < v_total - 1'b1) begin
+                    mode_pending <= waterfall_mode;
+                    flags <= waterfall_flags; shade <= waterfall_shade;
+                    center <= waterfall_center; left <= waterfall_left; right <= waterfall_right;
+                    length0 <= waterfall_length0; length1 <= waterfall_length1;
+                    length2 <= waterfall_length2;
+                    copy_active <= 1;
+                    copy_index <= 0;
+                end else if (copy_active) begin
+                    if (copy_index == 47) begin
+                        copy_active <= 0;
+                        mode_pixel <= mode_pending;
+                        config_ack <= config_sync;
+                    end else copy_index <= copy_index + 1'b1;
+                end
+            end
+        end
+        waterfall_overlay_layout overlay_layout (
+            .clk(clk), .reset(reset), .vblank(vblank), .flags(flags),
+            .center(center), .left(left), .right(right), .graph_left(spectrum_left),
+            .center_visible(center_visible), .left_visible(left_visible),
+            .right_visible(right_visible), .shade_visible(shade_visible),
+            .center_x(center_x), .left_x(left_x), .right_x(right_x)
+        );
+        waterfall_scale_layout scale_layout (
+            .clk(clk), .reset(reset), .vblank(vblank),
+            .graph_left(spectrum_left), .graph_right(spectrum_right),
+            .middle_length(length1), .right_length(length2),
+            .x0(rf_scale_x0), .x1(rf_scale_x1), .x2(rf_scale_x2)
+        );
+        waterfall_pixel_fetch fetch (
+            .clk(clk), .reset(reset), .line_start(line_start), .y(y), .v_active(v_active),
+            .top(spectrum_top), .bottom(spectrum_scale_top),
+            .enable(mode_pixel && normal_mode_sync), .memory_online(waterfall_memory_online),
+            .frame_toggle(waterfall_frame_toggle),
+            .request_toggle(waterfall_read_toggle),
+            .request_row(waterfall_read_row), .request_bank(waterfall_read_bank),
+            .ack_toggle(waterfall_read_ack), .ack_has_data(waterfall_read_has_data),
+            .display_bank(display_bank), .display_valid(display_valid)
+        );
+        waterfall_renderer renderer (
+            .clk(clk), .reset(reset), .x_next(x_next), .y(y),
+            .enable(mode_pixel && normal_mode_sync), .line_valid(display_valid),
+            .left(spectrum_left), .right(spectrum_right),
+            .top(spectrum_top), .bottom(spectrum_scale_top),
+            .center_visible(center_visible), .left_visible(left_visible),
+            .right_visible(right_visible), .shade_visible(shade_visible),
+            .center_x(center_x), .left_x(left_x), .right_x(right_x),
+            .shade_intensity(shade), .read_address(waterfall_read_address),
+            .intensity(waterfall_intensity), .pixel_on(waterfall_on_s2),
+            .rgb(waterfall_rgb_s2)
+        );
+        assign waterfall_display_bank = display_bank;
+        assign waterfall_config_ack = config_ack;
+        assign waterfall_mode_pixel = mode_pixel;
+        assign rf_length0 = length0;
+        assign rf_length1 = length1;
+        assign rf_length2 = length2;
+    end else begin : no_waterfall
+        assign waterfall_mode_pixel = 0;
+        assign waterfall_config_ack = 0;
+        assign waterfall_frame_toggle = 0;
+        assign waterfall_read_toggle = 0;
+        assign waterfall_read_row = 0;
+        assign waterfall_read_bank = 0;
+        assign waterfall_display_bank = 0;
+        assign waterfall_read_address = 0;
+        assign waterfall_on_s2 = 0;
+        assign waterfall_rgb_s2 = 0;
+        assign rf_text_char = 0;
+        assign rf_scale_x0 = 0; assign rf_scale_x1 = 0; assign rf_scale_x2 = 0;
+        assign rf_length0 = 0; assign rf_length1 = 0; assign rf_length2 = 0;
+    end endgenerate
+
     wire spectrum_text_on_s2;
     wire spectrum_value_pixel_on_s2;
     wire status_on_s2;
-    spectrum_text_renderer #(.SDRAM_STATUS_ENABLE(SDRAM_STATUS_ENABLE)) spectrum_text (
+    spectrum_text_renderer #(.SDRAM_STATUS_ENABLE(SDRAM_STATUS_ENABLE),
+                             .RF_ENABLE(WATERFALL_ENABLE)) spectrum_text (
         .clk(clk), .reset(reset),
         .x(x), .line_start(line_start), .y(y),
         .scale_top(spectrum_scale_top), .filter_top(spectrum_filter_top),
         .status_left(status_left), .status_top(status_top), .status(sdram_frame),
+        .rf_mode(waterfall_mode_pixel),
+        .rf_x0(rf_scale_x0), .rf_x1(rf_scale_x1), .rf_x2(rf_scale_x2),
+        .rf_length0(rf_length0), .rf_length1(rf_length1), .rf_length2(rf_length2),
+        .rf_char(rf_text_char), .rf_address(rf_text_address),
         .scale_x0(scale_x0), .scale_x1(scale_x1), .scale_x2(scale_x2),
         .scale_x3(scale_x3), .scale_x4(scale_x4),
         .width_label_x(width_label_x), .width_value_x(width_value_x),
@@ -545,7 +689,7 @@ module video #(
             separator_s2 <= 0;
             separator_s3 <= 0;
         end else begin
-            separator_s1 <= spectrum_display_enable &&
+            separator_s1 <= spectrum_display_enable && !waterfall_mode_pixel &&
                 y >= spectrum_filter_top && y < spectrum_filter_top + 12'd14 &&
                 (x_next == separator_x0 || x_next == separator_x1 ||
                  x_next == separator_x2);
@@ -629,7 +773,7 @@ module video #(
         .grid_x3(grid_x3), .grid_x35(grid_x35), .grid_x4(grid_x4),
         .grid_y0(grid_y0), .grid_y1(grid_y1), .grid_y2(grid_y2),
         .grid_y3(grid_y3), .grid_y4(grid_y4),
-        .spectrum_enable(spectrum_display_enable),
+        .spectrum_enable(spectrum_display_enable && !waterfall_mode_pixel),
         .spectrum_passband_enable(spectrum_passband_enable),
         .passband_x_left(passband_x_left), .passband_x_right(passband_x_right),
         .spectrum_notch_enable(spectrum_notch_enable),
@@ -642,10 +786,11 @@ module video #(
         .pixel_on(spectrum_on_s2), .rgb(spectrum_rgb_s2)
     );
 
-    wire spectrum_section_on_s3 = spectrum_display_enable &&
-        (spectrum_on_s2 | filter_text_on_s3 | separator_s3);
+    wire spectrum_section_on_s3 = panel_enable &&
+        (spectrum_on_s2 | waterfall_on_s2 | filter_text_on_s3 | separator_s3);
     wire [23:0] spectrum_section_rgb_s3 =
-        spectrum_on_s2 ? spectrum_rgb_s2 :
+        waterfall_mode_pixel && waterfall_on_s2 ? waterfall_rgb_s2 :
+        !waterfall_mode_pixel && spectrum_on_s2 ? spectrum_rgb_s2 :
         filter_text_on_s3 ? filter_text_rgb_s3 :
         separator_s3 ? 24'h24404F : 24'h000000;
 

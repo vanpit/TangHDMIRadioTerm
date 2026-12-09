@@ -321,3 +321,93 @@ module video_layout(
 endmodule
 
 `default_nettype wire
+
+`default_nettype none
+
+module waterfall_scale_layout (
+    input wire clk, input wire reset, input wire vblank,
+    input wire [11:0] graph_left, graph_right,
+    input wire [4:0] middle_length, right_length,
+    output reg [11:0] x0 = 12'd64,
+    output reg [11:0] x1 = 12'd640,
+    output reg [11:0] x2 = 12'd1216
+);
+    wire [11:0] middle_half_width =
+        ({7'b0, middle_length} << 2) + ({7'b0, middle_length} << 1);
+    wire [11:0] right_width =
+        ({7'b0, right_length} << 3) + ({7'b0, right_length} << 2);
+    always @(posedge clk) begin
+        if (reset) begin
+            x0 <= 12'd64; x1 <= 12'd640; x2 <= 12'd1216;
+        end else if (vblank) begin
+            x0 <= graph_left;
+            x1 <= graph_left + 12'd576 - middle_half_width;
+            x2 <= graph_right - right_width;
+        end
+    end
+endmodule
+
+`default_nettype wire
+
+`default_nettype none
+
+// Host positions use signed Q16.16 fractions of the 1152-pixel RF range.
+module waterfall_overlay_layout (
+    input wire clk, input wire reset, input wire vblank,
+    input wire [3:0] flags,
+    input wire [31:0] center, left, right,
+    input wire [11:0] graph_left,
+    output reg center_visible = 0,
+    output reg left_visible = 0,
+    output reg right_visible = 0,
+    output reg shade_visible = 0,
+    output reg [11:0] center_x = 0,
+    output reg [11:0] left_x = 0,
+    output reg [11:0] right_x = 0
+);
+    function [16:0] clamp;
+        input [31:0] position;
+        begin
+            if ($signed(position) < 0) clamp = 0;
+            else if ($signed(position) > 32'sd65536) clamp = 17'd65536;
+            else clamp = position[16:0];
+        end
+    endfunction
+
+    function in_range;
+        input [31:0] position;
+        begin
+            in_range = $signed(position) >= 0 && $signed(position) <= 32'sd65536;
+        end
+    endfunction
+
+    function [11:0] position_x;
+        input [31:0] position;
+        input [11:0] origin;
+        reg [27:0] value, scaled;
+        begin
+            value = {11'b0, clamp(position)};
+            scaled = (value << 10) + (value << 7) - value;
+            position_x = origin + scaled[27:16];
+        end
+    endfunction
+
+    always @(posedge clk) begin
+        if (reset) begin
+            center_visible <= 0; left_visible <= 0; right_visible <= 0;
+            shade_visible <= 0;
+            center_x <= 0; left_x <= 0; right_x <= 0;
+        end else if (vblank) begin
+            center_x <= position_x(center, graph_left);
+            left_x <= position_x(left, graph_left);
+            right_x <= position_x(right, graph_left);
+            center_visible <= flags[0] && in_range(center);
+            left_visible <= flags[1] && in_range(left);
+            right_visible <= flags[2] && in_range(right);
+            shade_visible <= flags[3] && $signed(left) <= $signed(right) &&
+                             $signed(right) >= 0 && $signed(left) <= 32'sd65536;
+        end
+    end
+endmodule
+
+`default_nettype wire

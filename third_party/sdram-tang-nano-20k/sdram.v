@@ -33,6 +33,7 @@ module sdram
     parameter         ROW_WIDTH = 11,  // 2K rows
     parameter         COL_WIDTH = 8,   // 256 words per row (1Kbytes)
     parameter         BANK_WIDTH = 2,  // 4 banks
+    parameter         READ_BURST_8 = 0,
 
     // Time delays for 66.7Mhz max clock (min clock cycle 15ns)
     // The SDRAM supports max 166.7Mhz (RP/RCD/RC need changes)
@@ -106,9 +107,10 @@ localparam CMD_Write=3'b100;
 localparam CMD_Read=3'b101;
 localparam CMD_NOP=3'b111;
 
-localparam [2:0] BURST_LEN = 3'b0;      // burst length 1
+localparam [2:0] BURST_LEN = READ_BURST_8 ? 3'b011 : 3'b000;
 localparam BURST_MODE = 1'b0;           // sequential
-localparam [10:0] MODE_REG = {4'b0, CAS[2:0], BURST_MODE, BURST_LEN};
+// Single-location writes avoid writing seven unwanted words in burst mode.
+localparam [10:0] MODE_REG = {1'b0, READ_BURST_8 != 0, 2'b0, CAS[2:0], BURST_MODE, BURST_LEN};
 
 reg cfg_now;            // pulse for configuration
 reg [3:0] cycle;        // each operation (config/read/write) are max 7 cycles
@@ -194,9 +196,17 @@ always @(posedge clk) begin
         {READ, T_RCD+CAS}: begin
             data_ready <= 1'b1;
         end
-        {READ, T_RCD+CAS+4'd1}: begin
+        {READ, T_RCD+CAS+4'd1}: if (!READ_BURST_8) begin
             data_ready <= 1'b0;
             dout_buf <= next_dout;
+            busy <= 0;
+            state <= IDLE;
+        end
+        {READ, T_RCD+CAS+4'd8}: if (READ_BURST_8) begin
+            data_ready <= 1'b0;
+            dout_buf <= next_dout;
+        end
+        {READ, T_RCD+CAS+4'd8+T_RP}: if (READ_BURST_8) begin
             busy <= 0;
             state <= IDLE;
         end
@@ -241,6 +251,7 @@ always @(posedge clk) begin
 
     if (~resetn) begin
         busy <= 1'b1;
+        data_ready <= 1'b0;
         dq_oen <= 1'b1;         // turn off DQ output
         SDRAM_DQM <= 4'b0;
         state <= INIT;

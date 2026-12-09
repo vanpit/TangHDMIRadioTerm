@@ -7,7 +7,14 @@
     <FileList>
         <File path="top.v" type="file.verilog" enable="1"/>
         <File path="sdram_manager.v" type="file.verilog" enable="1"/>
-        <File path="sdram_selftest.v" type="file.verilog" enable="1"/>
+        <File path="waterfall_protocol.v" type="file.verilog" enable="1"/>
+        <File path="waterfall_config_protocol.v" type="file.verilog" enable="1"/>
+        <File path="waterfall_buffers.v" type="file.verilog" enable="1"/>
+        <File path="waterfall_history.v" type="file.verilog" enable="1"/>
+        <File path="waterfall_memory.v" type="file.verilog" enable="1"/>
+        <File path="waterfall_memory_bridge.v" type="file.verilog" enable="1"/>
+        <File path="waterfall_pixel_fetch.v" type="file.verilog" enable="1"/>
+        <File path="waterfall_renderer.v" type="file.verilog" enable="1"/>
         <File path="third_party/sdram-tang-nano-20k/sdram.v" type="file.verilog" enable="1"/>
         <File path="video.v" type="file.verilog" enable="1"/>
         <File path="video_timing.v" type="file.verilog" enable="1"/>
@@ -24,6 +31,7 @@
         <File path="spectrum_protocol.v" type="file.verilog" enable="1"/>
         <File path="tmds.v" type="file.verilog" enable="1"/>
         <File path="uart_rx.v" type="file.verilog" enable="1"/>
+        <File path="uart_ascii_gate.v" type="file.verilog" enable="1"/>
         <File path="uart_tx.v" type="file.verilog" enable="1"/>
         <File path="device_id_response.v" type="file.verilog" enable="1"/>
         <File path="uart_activity_led.v" type="file.verilog" enable="1"/>
