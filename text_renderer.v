@@ -4,8 +4,8 @@
 // index, glyph column and pixel phase are tracked with small counters that
 // start at the registered left edge of the text area, so no per-pixel
 // division or modulo is required. Only the 8-bit character and its 8-bit
-// color are fetched from the wide input buses, in a single early stage;
-// the 128-bit buses themselves are never carried through the pipeline.
+// color selected by the caller enter the renderer; wide text buses are never
+// carried through the pixel pipeline.
 //
 // Output alignment: pixel_on/color are stage-2 signals (they describe the
 // pixel whose x coordinate was current two clock cycles earlier).
@@ -14,8 +14,7 @@ module text_renderer #(
     parameter UNIT_SHIFT_HI = 4,
     parameter UNIT_SHIFT_LO = 3,
     // 1 selects the extended frequency glyph set (lowercase forms)
-    parameter FREQ_GLYPHS = 0,
-    parameter MAIN_MEMORY = 0
+    parameter FREQ_GLYPHS = 0
 )(
     input wire clk,
     input wire reset,
@@ -31,14 +30,11 @@ module text_renderer #(
     input wire [7:0] text_char,
     input wire [7:0] text_color,
     output wire [3:0] text_address,
-    // Compatibility inputs for reference and spectrum simulations.
-    input wire [127:0] text,
-    input wire [127:0] colors,
     output reg pixel_on = 0,
     output reg [7:0] color = 0
 );
-    wire [3:0] phase_last = scale16 ? (4'd1 << UNIT_SHIFT_HI) - 4'd1
-                                    : (4'd1 << UNIT_SHIFT_LO) - 4'd1;
+    wire [3:0] phase_last = scale16 ? (5'd1 << UNIT_SHIFT_HI) - 5'd1
+                                    : (5'd1 << UNIT_SHIFT_LO) - 5'd1;
 
     // Per-line row decode, registered once per scanline.
     reg [2:0] row = 0;
@@ -106,10 +102,8 @@ module text_renderer #(
             row_s1 <= 0;
             valid_s1 <= 0;
         end else begin
-            char_s1 <= MAIN_MEMORY ? text_char :
-                       text[127 - (index * 8) -: 8];
-            color_s1 <= MAIN_MEMORY ? text_color :
-                        colors[127 - (index * 8) -: 8];
+            char_s1 <= text_char;
+            color_s1 <= text_color;
             col_s1 <= col;
             row_s1 <= row;
             valid_s1 <= running && col != 3'd5 && row_valid;

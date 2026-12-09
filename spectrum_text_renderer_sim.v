@@ -52,91 +52,91 @@ module spectrum_text_renderer_sim;
         .pixel_on(pixel_on), .value_pixel_on(value_pixel_on)
     );
 
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_width_name (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd64), .top(12'd684), .height(12'd14),
         .length(5'd5), .text(128'h57494454480000000000000000000000),
         .colors({16{8'hff}}), .pixel_on(reference_on[0]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_width_value (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd132), .top(12'd684), .height(12'd14),
         .length(width_length), .text(width_text),
         .colors({16{8'hff}}), .pixel_on(reference_on[1]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_shift_name (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd352), .top(12'd684), .height(12'd14),
         .length(5'd5), .text(128'h53484946540000000000000000000000),
         .colors({16{8'hff}}), .pixel_on(reference_on[2]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_shift_value (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd420), .top(12'd684), .height(12'd14),
         .length(shift_length), .text(shift_text),
         .colors({16{8'hff}}), .pixel_on(reference_on[3]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_notch_name (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd640), .top(12'd684), .height(12'd14),
         .length(5'd5), .text(128'h4E4F5443480000000000000000000000),
         .colors({16{8'hff}}), .pixel_on(reference_on[4]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_notch_value (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd708), .top(12'd684), .height(12'd14),
         .length(notch_length), .text(notch_text),
         .colors({16{8'hff}}), .pixel_on(reference_on[5]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_contour_name (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd928), .top(12'd684), .height(12'd14),
         .length(5'd7), .text(128'h434F4E544F5552000000000000000000),
         .colors({16{8'hff}}), .pixel_on(reference_on[6]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_contour_value (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd1020), .top(12'd684), .height(12'd14),
         .length(contour_length), .text(contour_text),
         .colors({16{8'hff}}), .pixel_on(reference_on[7]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_scale0 (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd64), .top(12'd656), .height(12'd14),
         .length(5'd15), .text(128'h302020202020202020202020302E3520),
         .colors({16{8'hff}}), .pixel_on(reference_on[8]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_scale1 (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd352), .top(12'd656), .height(12'd14),
         .length(5'd15), .text(128'h312020202020202020202020312E3520),
         .colors({16{8'hff}}), .pixel_on(reference_on[9]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_scale2 (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd640), .top(12'd656), .height(12'd14),
         .length(5'd15), .text(128'h322020202020202020202020322E3520),
         .colors({16{8'hff}}), .pixel_on(reference_on[10]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_scale3 (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd928), .top(12'd656), .height(12'd14),
         .length(5'd15), .text(128'h332020202020202020202020332E3520),
         .colors({16{8'hff}}), .pixel_on(reference_on[11]), .color()
     );
-    text_renderer #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_scale4 (
         .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
         .scale16(1'b0), .left(12'd1204), .top(12'd656), .height(12'd14),
@@ -217,6 +217,53 @@ module spectrum_text_renderer_sim;
         $display("PASS: shared spectrum text matches all 13 reference renderers");
         $finish;
     end
+endmodule
+
+module text_renderer_reference #(
+    parameter UNIT_SHIFT_HI = 4,
+    parameter UNIT_SHIFT_LO = 3,
+    parameter FREQ_GLYPHS = 0
+)(
+    input wire clk,
+    input wire reset,
+    input wire [11:0] x_next,
+    input wire line_start,
+    input wire [11:0] y,
+    input wire scale16,
+    input wire [11:0] left,
+    input wire [11:0] top,
+    input wire [11:0] height,
+    input wire [4:0] length,
+    input wire [127:0] text,
+    input wire [127:0] colors,
+    output wire pixel_on,
+    output wire [7:0] color
+);
+    wire [3:0] text_address;
+    wire [7:0] text_char = text[127 - (text_address * 8) -: 8];
+    wire [7:0] text_color = colors[127 - (text_address * 8) -: 8];
+
+    text_renderer #(
+        .UNIT_SHIFT_HI(UNIT_SHIFT_HI),
+        .UNIT_SHIFT_LO(UNIT_SHIFT_LO),
+        .FREQ_GLYPHS(FREQ_GLYPHS)
+    ) renderer (
+        .clk(clk),
+        .reset(reset),
+        .x_next(x_next),
+        .line_start(line_start),
+        .y(y),
+        .scale16(scale16),
+        .left(left),
+        .top(top),
+        .height(height),
+        .length(length),
+        .text_char(text_char),
+        .text_color(text_color),
+        .text_address(text_address),
+        .pixel_on(pixel_on),
+        .color(color)
+    );
 endmodule
 
 `default_nettype wire

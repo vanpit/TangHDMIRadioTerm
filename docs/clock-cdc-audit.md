@@ -70,19 +70,39 @@ Ustalono:
 
 - źródłem jest sprzętowe wyjście `CLKDIV` po dzieleniu `serial_clk` przez 5;
 - `clk_d` i `pixel_clk` reprezentują tę samą domenę 74.250 MHz;
-- `clk_d` ma 2377 odbiorników i najwyższą analizowaną opóźnioną fanoutową
-  ścieżkę 3.468 ns w raporcie transportowym;
+- raport po routingu pokazuje `divider/CLKOUT` jako źródło ścieżki zegarowej
+  `pixel_clk`; w tej ścieżce raportowany fanout wynosi 1707;
+- raport PnR klasyfikuje `clk_d` i `pixel_clk` jako sygnały `PRIMARY`, a
+  najgorsza ścieżka setup ma skew 0.000 ns;
 - CLKDIV jest prawidłowym prymitywem sprzętowym dla GW2AR-18C;
 - sygnał trafia do rejestrów obrazu, TMDS i wejść PCLK prymitywów OSER10;
 - nie ma oznak użycia `clk_d` jako kombinacyjnego zegara bramkowanego;
-- ostrzeżenie dotyczy sposobu nazwania/ograniczenia sieci przez aktualny
-  toolchain, a nie zmiany zegara w RTL.
+- w raporcie pinout wejście `clk` pozostaje na pinie 4 (`LPLL1_T_in`), zaś
+  ostrzeżony `clk_d` pochodzi z wyjścia dzielnika — nie jest bezpośrednio
+  wejściowym zegarem 27 MHz;
+- plik syntezy `.vg` jest chroniony przez Gowin (`pragma protect`), więc
+  połączenie odtworzono z RTL i raportu routingu (`divider/CLKOUT`), a nie
+  przez tekstowy odczyt chronionego netlistu.
 
-Na podstawie bieżących raportów nie wykazano, że ostrzeżenie PR1014 jest
-wynikiem błędnego połączenia prymitywu. Nie należy zastępować `CLKDIV`
-rejestrem CE ani kombinacyjnym generatorem zegara. Ponieważ raport nie
-udostępnia fizycznej mapy wszystkich odbiorników `clk_d`, nie można
-rozstrzygnąć każdej drogi routingu ogólnego. Klasyfikacja: **D**.
+Sprawdzono możliwość wymuszenia sieci globalnej zgodnie z SUG935, A.8:
+`CLOCK_LOC "clk_d" BUFG = CLK;` oraz `CLOCK_LOC "pixel_clk" BUFG = CLK;`.
+Oba osobne buildy zakończyły się routingiem, ale PR1014 pozostało, raport
+zasobów zegarowych i Fmax nie zmieniły się, dlatego tych constraints nie
+zachowano. Dokumentacja Gowin nie definiuje PR1014 ani nie rozstrzyga, czy
+wyjście CLKDIV może być bezpośrednio źródłem sieci PCLK.
+
+CLKDIVG nie jest bezpieczną alternatywą: tabela 5-36 w UG286E nie wymienia
+GW2AR-18C jako obsługiwanego układu. Zachowano więc `rPLL` → `CLKDIV` `/5`
+bez zmian pinu wejściowego, źródła, resetu, HDMI, UART i CDC. Nie zastępowano
+zegara rejestrem CE ani logiką kombinacyjną. Klasyfikacja pozostaje **D /
+nierozstrzygnięte**: nie ma dowodu na błędny constraint ani udokumentowanego,
+bezpiecznego sposobu usunięcia PR1014; ograniczenie sprzętowe dla tej drogi
+nie jest jednoznacznie stwierdzone w dostępnych dokumentach.
+
+Źródła producenta: [SUG935E](https://cdn.gowinsemi.com.cn/SUG935E.pdf),
+A.8 (Clock Net Constraints); [UG286E](https://cdn.gowinsemi.com.cn/UG286E.pdf),
+§5.7–5.8 i tabela 5-36. Raporty potwierdzają również, że `CLKDIV` `/5`
+działa z aktualną konfiguracją: 74.250 MHz, dodatni setup slack i zerowy TNS.
 
 ## Sygnały PRIMARY
 

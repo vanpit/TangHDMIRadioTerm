@@ -435,7 +435,7 @@ module video #(
     wire text_on_s2;
     wire [7:0] text_color_s2;
     text_renderer #(
-        .UNIT_SHIFT_HI(4), .UNIT_SHIFT_LO(3), .FREQ_GLYPHS(0), .MAIN_MEMORY(1)
+        .UNIT_SHIFT_HI(4), .UNIT_SHIFT_LO(3), .FREQ_GLYPHS(0)
     ) callsign_text (
         .clk(clk), .reset(reset),
         .x_next(x_next), .line_start(line_start), .y(y),
@@ -450,7 +450,7 @@ module video #(
 
     wire freq_on_s2;
     text_renderer #(
-        .UNIT_SHIFT_HI(3), .UNIT_SHIFT_LO(2), .FREQ_GLYPHS(1), .MAIN_MEMORY(1)
+        .UNIT_SHIFT_HI(3), .UNIT_SHIFT_LO(2), .FREQ_GLYPHS(1)
     ) frequency_text (
         .clk(clk), .reset(reset),
         .x_next(x_next), .line_start(line_start), .y(y),
@@ -465,7 +465,7 @@ module video #(
 
     wire alert_on_s2;
     text_renderer #(
-        .UNIT_SHIFT_HI(3), .UNIT_SHIFT_LO(2), .FREQ_GLYPHS(1), .MAIN_MEMORY(1)
+        .UNIT_SHIFT_HI(3), .UNIT_SHIFT_LO(2), .FREQ_GLYPHS(1)
     ) alert_text (
         .clk(clk), .reset(reset),
         .x_next(x_next), .line_start(line_start), .y(y),
