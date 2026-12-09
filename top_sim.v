@@ -61,21 +61,54 @@ module top_sim;
         #1;
         if (dut.picture.timing.x != 0 || dut.picture.timing.y != 0)
             $fatal(1, "720p frame counters did not wrap");
+        force dut.memory_testing = 1;
+        force dut.memory_passed = 0;
+        force dut.memory_failed = 0;
+        force dut.picture.vblank = 0;
+        repeat (5) @(negedge clk);
+        if (dut.picture.sdram_frame != 0) $fatal(1, "Status changed in active frame");
+        force dut.picture.vblank = 1;
+        repeat (3) @(negedge clk);
+        if (dut.picture.sdram_frame != 1) $fatal(1, "TEST status not committed");
+        force dut.picture.vblank = 0;
+        force dut.picture.status_on_s2 = 1;
+        repeat (14) @(negedge clk);
+        if (dut.rgb !== 24'hffffff) $fatal(1, "TEST color incorrect");
+        force dut.memory_passed = 1;
+        repeat (5) @(negedge clk);
+        if (dut.picture.sdram_frame != 1) $fatal(1, "Status changed outside vblank");
+        force dut.picture.vblank = 1;
+        repeat (3) @(negedge clk);
+        force dut.picture.vblank = 0;
+        repeat (14) @(negedge clk);
+        if (dut.picture.sdram_frame != 2 || dut.rgb !== 24'h00ff00)
+            $fatal(1, "OK status or color incorrect");
+        force dut.memory_passed = 0;
+        force dut.memory_failed = 1;
+        repeat (5) @(negedge clk);
+        force dut.picture.vblank = 1;
+        repeat (3) @(negedge clk);
+        force dut.picture.vblank = 0;
+        repeat (14) @(negedge clk);
+        if (dut.picture.sdram_frame != 3 || dut.rgb !== 24'hff0000)
+            $fatal(1, "ERR status or color incorrect");
         $display("PASS: fixed 720p clock configuration and timing boundaries");
+        $display("PASS: SDRAM status CDC, vblank commit and pipeline colors");
         $finish;
     end
 endmodule
 
 module rPLL #(
     parameter FCLKIN = "", IDIV_SEL = 0, FBDIV_SEL = 0, ODIV_SEL = 0,
-    parameter DEVICE = ""
+    parameter DEVICE = "", PSDA_SEL = "", DUTYDA_SEL = ""
 ) (
     input wire CLKIN, RESET, RESET_P, CLKFB,
     input wire [5:0] FBDSEL, IDSEL, ODSEL,
     input wire [3:0] PSDA, DUTYDA, FDLY,
-    output wire CLKOUT, LOCK
+    output wire CLKOUT, CLKOUTP, LOCK
 );
     assign CLKOUT = CLKIN;
+    assign CLKOUTP = ~CLKIN;
     assign LOCK = 1'b1;
 endmodule
 

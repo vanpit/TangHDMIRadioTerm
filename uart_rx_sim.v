@@ -1,11 +1,12 @@
 `timescale 1ps/1ps
 `default_nettype none
 
-module uart_rx_sim;
+module uart_rx_sim #(
+    parameter integer BAUD = 3000000
+);
     localparam integer CLK_HZ = 27000000;
-    localparam integer BAUD = 3000000;
     localparam integer BIT_TICKS = CLK_HZ / BAUD;
-    localparam integer BIT_PERIOD_PS = 333342;
+    localparam integer BIT_PERIOD_PS = 1000000000000 / BAUD;
 
     reg clk = 0;
     reg rx = 1;
@@ -103,9 +104,6 @@ module uart_rx_sim;
     integer phase;
     reg [7:0] random_byte;
     initial begin
-        if (BIT_TICKS != 9)
-            $fatal(1, "Test requires exactly 9 clock cycles per bit");
-
         queue_expected(8'hA5);
         send_frame_with_phase(8'hA5, 0, BIT_PERIOD_PS);
 
@@ -149,7 +147,7 @@ module uart_rx_sim;
         send_frame(8'h96, BIT_PERIOD_PS);
 
         wait_for_expected();
-        $display("PASS: UART 3 Mbaud 8N1, exhaustive bytes, continuous/random data, phase, baud tolerance and frame recovery");
+        $display("PASS: UART %0d baud 8N1, exhaustive bytes, continuous/random data, phase, baud tolerance and frame recovery", BAUD);
         $finish;
     end
 endmodule

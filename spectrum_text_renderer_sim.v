@@ -22,6 +22,9 @@ module spectrum_text_renderer_sim;
     wire value_pixel_on;
     wire [12:0] reference_on;
     wire [3:0] reference_value_on;
+    reg [1:0] status = 0;
+    reg [127:0] status_text = 0;
+    wire status_on, status_reference_on;
     integer length_index;
     integer row_index;
 
@@ -50,6 +53,28 @@ module spectrum_text_renderer_sim;
         .notch_length(notch_length), .contour_length(contour_length),
         .text_char(text_char), .text_address(text_address),
         .pixel_on(pixel_on), .value_pixel_on(value_pixel_on)
+    );
+
+    spectrum_text_renderer #(.SDRAM_STATUS_ENABLE(1)) status_dut (
+        .clk(clk), .reset(reset), .x(x), .line_start(line_start), .y(y),
+        .scale_top(12'd656), .filter_top(12'd684),
+        .status_left(12'd16), .status_top(12'd4), .status(status),
+        .scale_x0(12'd64), .scale_x1(12'd352), .scale_x2(12'd640),
+        .scale_x3(12'd928), .scale_x4(12'd1204),
+        .width_label_x(12'd64), .width_value_x(12'd132),
+        .shift_label_x(12'd352), .shift_value_x(12'd420),
+        .notch_label_x(12'd640), .notch_value_x(12'd708),
+        .contour_label_x(12'd928), .contour_value_x(12'd1020),
+        .width_length(5'd0), .shift_length(5'd0), .notch_length(5'd0),
+        .contour_length(5'd0), .text_char(8'h20), .text_address(),
+        .pixel_on(), .value_pixel_on(), .status_pixel_on(status_on)
+    );
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    ref_status (
+        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
+        .scale16(1'b0), .left(12'd16), .top(12'd4), .height(12'd14),
+        .length(5'd10), .text(status_text), .colors({16{8'hff}}),
+        .pixel_on(status_reference_on), .color()
     );
 
     text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
@@ -166,6 +191,9 @@ module spectrum_text_renderer_sim;
                 if (value_pixel_on !== (|reference_value_on))
                     $fatal(1, "Value classification mismatch at (%0d,%0d)",
                            pixel, scan_y);
+                if (status_on !== status_reference_on)
+                    $fatal(1, "SDRAM status mismatch at (%0d,%0d), state %0d",
+                           pixel, scan_y, status);
                 @(negedge clk);
                 line_start = 0;
                 x = pixel + 1;
@@ -182,6 +210,7 @@ module spectrum_text_renderer_sim;
         shift_text = 128'h2B32303020487A202020202020202020;
         notch_text = 128'h2D32303020487A202020202020202020;
         contour_text = 128'h534F4654202020202020202020202020;
+        status_text = "SDRAM INIT      ";
 
         for (length_index = 0; length_index <= 16; length_index = length_index + 1) begin
             width_length = length_index;
@@ -214,7 +243,18 @@ module spectrum_text_renderer_sim;
         scan_line(12'd684);
         scan_line(12'd697);
 
-        $display("PASS: shared spectrum text matches all 13 reference renderers");
+        for (length_index = 0; length_index < 4; length_index = length_index + 1) begin
+            status = length_index;
+            case (length_index)
+                0: status_text = "SDRAM INIT      ";
+                1: status_text = "SDRAM TEST      ";
+                2: status_text = "SDRAM OK        ";
+                3: status_text = "SDRAM ERR       ";
+            endcase
+            for (row_index = 3; row_index <= 18; row_index = row_index + 1)
+                scan_line(row_index);
+        end
+        $display("PASS: shared spectrum and SDRAM status text match reference renderers");
         $finish;
     end
 endmodule

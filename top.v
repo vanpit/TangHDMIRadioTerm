@@ -10,7 +10,13 @@ module top #(
     output wire tmds_clk_p,
     output wire tmds_clk_n,
     output wire [2:0] tmds_d_p,
-    output wire [2:0] tmds_d_n
+    output wire [2:0] tmds_d_n,
+    output wire O_sdram_clk, O_sdram_cke, O_sdram_cs_n,
+    output wire O_sdram_cas_n, O_sdram_ras_n, O_sdram_wen_n,
+    inout wire [31:0] IO_sdram_dq,
+    output wire [10:0] O_sdram_addr,
+    output wire [1:0] O_sdram_ba,
+    output wire [3:0] O_sdram_dqm
 );
     wire serial_clk, pixel_clk, locked;
     wire [7:0] received_byte;
@@ -189,10 +195,51 @@ module top #(
         .CLKOUT(pixel_clk)
     );
 
+    wire memory_clk, memory_clk_shifted, memory_locked;
+    rPLL #(
+        .FCLKIN("27"), .IDIV_SEL(1), .FBDIV_SEL(1), .ODIV_SEL(32),
+        .PSDA_SEL("1000"), .DUTYDA_SEL("1000"), .DEVICE("GW2AR-18C")
+    ) memory_pll (
+        .CLKIN(clk), .CLKOUT(memory_clk), .CLKOUTP(memory_clk_shifted),
+        .LOCK(memory_locked), .RESET(1'b0), .RESET_P(1'b0), .CLKFB(1'b0),
+        .FBDSEL(6'b0), .IDSEL(6'b0), .ODSEL(6'b0),
+        .PSDA(4'b0), .DUTYDA(4'b0), .FDLY(4'b0)
+    );
+    reg [1:0] memory_reset_sync = 2'b11;
+    always @(posedge memory_clk or negedge memory_locked) begin
+        if (!memory_locked) memory_reset_sync <= 2'b11;
+        else memory_reset_sync <= {memory_reset_sync[0], 1'b0};
+    end
+    wire memory_reset = memory_reset_sync[1];
+    wire memory_initialized, memory_ready, memory_done;
+    wire memory_valid, memory_write;
+    wire [22:0] memory_address;
+    wire [7:0] memory_write_data, memory_read_data;
+    wire memory_testing, memory_passed, memory_failed;
+    sdram_manager memory (
+        .clk(memory_clk), .clk_sdram(memory_clk_shifted), .reset(memory_reset),
+        .valid(memory_valid), .write(memory_write), .address(memory_address),
+        .write_data(memory_write_data), .ready(memory_ready), .done(memory_done),
+        .read_data(memory_read_data), .initialized(memory_initialized),
+        .SDRAM_DQ(IO_sdram_dq), .SDRAM_A(O_sdram_addr), .SDRAM_BA(O_sdram_ba),
+        .SDRAM_nCS(O_sdram_cs_n), .SDRAM_nWE(O_sdram_wen_n),
+        .SDRAM_nRAS(O_sdram_ras_n), .SDRAM_nCAS(O_sdram_cas_n),
+        .SDRAM_CLK(O_sdram_clk), .SDRAM_CKE(O_sdram_cke), .SDRAM_DQM(O_sdram_dqm)
+    );
+    sdram_selftest memory_test (
+        .clk(memory_clk), .reset(memory_reset), .initialized(memory_initialized),
+        .valid(memory_valid), .write(memory_write), .address(memory_address),
+        .write_data(memory_write_data), .ready(memory_ready), .done(memory_done),
+        .read_data(memory_read_data), .started(memory_testing),
+        .passed(memory_passed), .failed(memory_failed)
+    );
+
     wire hs, vs, active;
     wire [23:0] rgb;
-    video picture (
+    video #(.SDRAM_STATUS_ENABLE(1)) picture (
         .clk(pixel_clk), .reset(pixel_reset),
+        .sdram_testing(memory_testing), .sdram_passed(memory_passed),
+        .sdram_failed(memory_failed),
         .h_active(12'd1280), .h_total(12'd1650),
         .h_sync_start(12'd1390), .h_sync_end(12'd1430),
         .h_sync_positive(1'b1),

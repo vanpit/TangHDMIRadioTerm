@@ -9,10 +9,12 @@
 // counters to the registered hsync/vsync/active/rgb outputs. The logo
 // sampling pipeline needs 11 cycles, which is the minimum (and default).
 module video #(
-    parameter PIPELINE_DELAY = 11
+    parameter PIPELINE_DELAY = 11,
+    parameter SDRAM_STATUS_ENABLE = 0
 )(
     input wire clk,
     input wire reset,
+    input wire sdram_testing, sdram_passed, sdram_failed,
     input wire [11:0] h_active,
     input wire [11:0] h_total,
     input wire [11:0] h_sync_start,
@@ -99,6 +101,25 @@ module video #(
     wire [11:0] text_left, text_top, glyph_height;
     wire [11:0] freq_left, freq_top, freq_height;
     wire [11:0] alert_left, alert_top;
+    wire [11:0] status_left, status_top;
+    reg [2:0] sdram_meta = 0, sdram_sync = 0;
+    reg [1:0] sdram_frame = 0;
+    always @(posedge clk) begin
+        if (reset) begin
+            sdram_meta <= 0;
+            sdram_sync <= 0;
+            sdram_frame <= 0;
+        end else begin
+            sdram_meta <= {sdram_failed, sdram_passed, sdram_testing};
+            sdram_sync <= sdram_meta;
+            if (vblank) begin
+                if (sdram_sync[2]) sdram_frame <= 3;
+                else if (sdram_sync[1]) sdram_frame <= 2;
+                else if (sdram_sync[0]) sdram_frame <= 1;
+                else sdram_frame <= 0;
+            end
+        end
+    end
     wire spectrum_display_enable;
     wire [11:0] spectrum_left, spectrum_top, spectrum_height, spectrum_right;
     wire [11:0] spectrum_scale_top, spectrum_filter_top;
@@ -405,6 +426,7 @@ module video #(
         .freq_left(freq_left), .freq_top(freq_top),
         .freq_height(freq_height),
         .alert_left(alert_left), .alert_top(alert_top),
+        .status_left(status_left), .status_top(status_top),
         .spectrum_display_enable(spectrum_display_enable),
         .spectrum_left(spectrum_left), .spectrum_top(spectrum_top),
         .spectrum_height(spectrum_height), .spectrum_right(spectrum_right),
@@ -480,10 +502,12 @@ module video #(
 
     wire spectrum_text_on_s2;
     wire spectrum_value_pixel_on_s2;
-    spectrum_text_renderer spectrum_text (
+    wire status_on_s2;
+    spectrum_text_renderer #(.SDRAM_STATUS_ENABLE(SDRAM_STATUS_ENABLE)) spectrum_text (
         .clk(clk), .reset(reset),
         .x(x), .line_start(line_start), .y(y),
         .scale_top(spectrum_scale_top), .filter_top(spectrum_filter_top),
+        .status_left(status_left), .status_top(status_top), .status(sdram_frame),
         .scale_x0(scale_x0), .scale_x1(scale_x1), .scale_x2(scale_x2),
         .scale_x3(scale_x3), .scale_x4(scale_x4),
         .width_label_x(width_label_x), .width_value_x(width_value_x),
@@ -496,7 +520,7 @@ module video #(
         .text_char(spectrum_text_char),
         .text_address(spectrum_text_address),
         .pixel_on(spectrum_text_on_s2),
-        .value_pixel_on(spectrum_value_pixel_on_s2)
+        .value_pixel_on(spectrum_value_pixel_on_s2), .status_pixel_on(status_on_s2)
     );
 
     reg filter_text_on_s3 = 0;
@@ -633,6 +657,7 @@ module video #(
     reg [N-1:3] text_d = 0;
     reg [N-1:3] freq_d = 0;
     reg [N-1:3] alert_d = 0;
+    reg [N-1:3] status_d = 0;
     reg [N-1:2] border_d = 0;
     reg [N-1:2] fill_d = 0;
     reg [N-1:3] spectrum_section_d = 0;
@@ -695,6 +720,7 @@ module video #(
             text_d <= 0;
             freq_d <= 0;
             alert_d <= 0;
+            status_d <= 0;
             border_d <= 0;
             fill_d <= 0;
             spectrum_section_d <= 0;
@@ -713,6 +739,7 @@ module video #(
             text_d <= {text_d[N-2:3], text_on_s2};
             freq_d <= {freq_d[N-2:3], freq_on_s2};
             alert_d <= {alert_d[N-2:3], alert_on_s2 && alert_phase_frame};
+            status_d <= {status_d[N-2:3], status_on_s2};
             border_d <= {border_d[N-2:2], border_s1};
             fill_d <= {fill_d[N-2:2], fill_s1};
             spectrum_section_d <= {spectrum_section_d[N-2:3], spectrum_section_on_s3};
@@ -731,7 +758,9 @@ module video #(
             hsync <= hsync_d[N-1];
             vsync <= vsync_d[N-1];
             active <= active_d[N-1];
-            rgb <= text_d[N-1] ? expand332(text_color_d[N-1]) :
+            rgb <= status_d[N-1] ? (sdram_frame == 2 ? 24'h00ff00 :
+                                     sdram_frame == 3 ? 24'hff0000 : 24'hffffff) :
+                   text_d[N-1] ? expand332(text_color_d[N-1]) :
                    freq_d[N-1] ? freq_color_d[N-1] :
                    alert_d[N-1] ? alert_color_d[N-1] :
                    border_d[N-1] ? 24'h909090 :

@@ -49,6 +49,8 @@ module video_layout(
     output reg [11:0] freq_height = 12'd28,
     output reg [11:0] alert_left = 0,
     output reg [11:0] alert_top = 0,
+    output reg [11:0] status_left = 12'd16,
+    output reg [11:0] status_top = 12'd4,
     output reg spectrum_display_enable = 0,
     output reg [11:0] spectrum_left = 12'd64,
     output reg [11:0] spectrum_top = 12'd584,
@@ -237,6 +239,8 @@ module video_layout(
             freq_height <= s2_freq_height;
             alert_left <= s2_alert_left;
             alert_top <= s2_alert_top;
+            status_left <= 12'd16;
+            status_top <= 12'd4;
         end
     end
 
