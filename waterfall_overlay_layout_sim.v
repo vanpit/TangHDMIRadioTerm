@@ -4,6 +4,7 @@ module waterfall_overlay_layout_sim;
     reg clk = 0, reset = 1, vblank = 0;
     reg [3:0] flags = 4'hf;
     reg [31:0] center = 32'd32768, left = -32'sd65536, right = 32'd131072;
+    reg [11:0] graph_left = 12'd64, graph_right = 12'd1216;
     wire center_visible, left_visible, right_visible, shade_visible;
     wire [35:0] center_pixels;
     wire [23:0] left_pixels, right_pixels;
@@ -15,8 +16,8 @@ module waterfall_overlay_layout_sim;
     always #5 clk = ~clk;
     waterfall_overlay_layout dut (
         .clk(clk), .reset(reset), .vblank(vblank), .flags(flags),
-        .center(center), .left(left), .right(right), .graph_left(12'd64),
-        .graph_right(12'd1216),
+        .center(center), .left(left), .right(right), .graph_left(graph_left),
+        .graph_right(graph_right),
         .center_visible(center_visible), .left_visible(left_visible),
         .right_visible(right_visible), .shade_visible(shade_visible),
         .center_pixels(center_pixels), .left_pixels(left_pixels),
@@ -65,6 +66,19 @@ module waterfall_overlay_layout_sim;
             left_pixels[23:12] != 64 || right_pixels[11:0] != 1214 ||
             right_pixels[23:12] != 1215)
             $fatal(1, "Line clipping failed at both graph boundaries");
+        vblank = 1;
+        center = 32'd32768; left = 0; right = 32'd65536;
+        graph_left = 100; graph_right = 1252; flags = 4'b1011;
+        repeat (3) @(negedge clk);
+        if (center_x != 675 || left_x != 100 || right_x != 1251 ||
+            !center_visible || !left_visible || right_visible || !shade_visible ||
+            center_pixels[11:0] != 674 || center_pixels[35:24] != 676)
+            $fatal(1, "Pipelined geometry and visibility did not commit together");
+        vblank = 0;
+        center = 0; graph_left = 64; graph_right = 1216; flags = 0;
+        repeat (4) @(negedge clk);
+        if (center_x != 675 || !center_visible || !shade_visible)
+            $fatal(1, "Pipelined geometry changed outside vblank");
         $display("PASS: normalized overlay clipping and vblank commit");
         $finish;
     end

@@ -3,12 +3,13 @@
 ## Scope and status
 
 The refactoring keeps 16 independent text objects, the 74.250 MHz pixel
-constraint and the shared 11-cycle video pipeline. One Gowin post-route run
-meets its reported setup and hold checks, but the pixel margin is only
-0.414 ns. Multi-seed post-route evidence is not available: the independent
-nextpnr flow cannot find a legal placement. This is not evidence of robust
-timing closure. Do not treat an existing `build/radio_callsign.fs` as the
-validated build or flash it.
+constraint and the shared 11-cycle video pipeline. A local Gowin timing
+optimization raised routed pixel Fmax from 76.604 to 86.485 MHz. Gowin
+reports no setup or hold violations on analyzed endpoints, but not every
+clock or external interface is covered by the existing constraints.
+Multi-seed post-route evidence is unavailable: the independent nextpnr
+flow cannot find a legal placement. An old `build/radio_callsign.fs` must
+not be assumed to correspond to the current source.
 
 ## Old critical paths and resources
 
@@ -63,39 +64,80 @@ logo, corner logo and alerts. Visibility flags, full text height, equal X on
 different rows, line resets, character positioning and clipping are covered
 by the new tests.
 
+## Local Gowin timing optimization
+
+The first local optimization pipelines waterfall overlay geometry into
+scaled-coordinate, origin-addition and clipping stages. The visibility bits
+and graph bounds travel with the corresponding geometry; the public outputs
+remain registered only in VBlank. Waterfall configuration is captured before
+the final VBlank line and the display mode is committed after its 48-cycle
+text copy, leaving time for this three-cycle preparation. No video pixel
+pipeline or clock constraint was changed. The overlay simulation checks
+changes during VBlank, aligned visibility and geometry, clipping, and
+stability during active video.
+
+The pre-optimization worst path from `picture/waterfall.center_20_s0` to
+`picture/waterfall.overlay_layout/center_pixels_32_s0` had 17 logic levels,
+5.899 ns routing (45.308% of data-path delay) and +0.414 ns slack. A separate
+near-critical path from `picture/timing/x_6_s0` through the spectrum text
+start selector and RAM address mux to
+`picture/spectrum_text_store/read_data_3_s0` had +0.471 ns slack.
+
+After routing the optimized design, the worst path instead runs from
+`status_panel_memory/descriptor_29_s0` to
+`picture/status_panel/line_memory[1].memory/WRE`, through per-line object
+visibility checks. It has 11 logic levels, +1.905 ns slack, and 6.546 ns
+routing (56.785% of its data-path delay). The target above 85 MHz was
+achieved in the first iteration, so no additional speculative changes were
+made.
+
 ## Post-route comparison
 
 The baseline, initial failure and refactored builds are separate Gowin
 implementation runs; all figures below are final routed results, not
 placement estimates. Register counts include I/O registers.
 
-| Metric | Baseline | Failed panel | Refactored |
-|---|---:|---:|---:|
-| LUT | 6782 | 13830 | 8221 |
-| ALU | 1326 | 1371 | 1694 |
-| Registers | 6775 | 10965 | 7444 |
-| BSRAM | 44/46 | 45/46 | 44/46 |
-| SSRAM | 57 | 54 | 180 |
-| CLS | 7191 | 9716 | 8451 |
-| Pixel Fmax, required 74.250 MHz | 87.270 MHz | 38.602 MHz | 76.604 MHz |
-| Serial Fmax, required 27 MHz | 77.284 MHz | 35.563 MHz | 62.977 MHz |
-| Memory Fmax, required 27 MHz | 126.266 MHz | 95.282 MHz | 132.162 MHz |
-| Worst pixel setup slack | +2.009 ns | -12.437 ns | +0.414 ns |
-| Setup TNS | 0 ns | -468.807 ns | 0 ns |
+| Metric | Baseline | Failed panel | Banked panel | Optimized |
+|---|---:|---:|---:|---:|
+| LUT | 6782 | 13830 | 8221 | 8252 |
+| ALU | 1326 | 1371 | 1694 | 1718 |
+| Registers | 6775 | 10965 | 7444 | 7530 |
+| BSRAM | 44/46 | 45/46 | 44/46 | 44/46 |
+| SSRAM | 57 | 54 | 180 | 180 |
+| CLS | 7191 | 9716 | 8451 | 8483 |
+| Pixel Fmax, required 74.250 MHz | 87.270 MHz | 38.602 MHz | 76.604 MHz | 86.485 MHz |
+| `clk` Fmax, required 27 MHz | 77.284 MHz | 35.563 MHz | 62.977 MHz | 64.613 MHz |
+| Memory Fmax, required 27 MHz | 126.266 MHz | 95.282 MHz | 132.162 MHz | 121.392 MHz |
+| Worst pixel setup slack | +2.009 ns | -12.437 ns | +0.414 ns | +1.905 ns |
+| Setup TNS | 0 ns | -468.807 ns | 0 ns | 0 ns |
 
-The refactored run reports worst hold slack +0.074 ns, zero hold TNS and no
-violated setup or hold endpoints. Compared with the failed build, LUTs fell
-by 5609 and registers by 3521. An intermediate inferred line buffer used
+The optimized run reports worst hold slack +0.074 ns, zero hold TNS and no
+violated setup or hold endpoints. An intermediate inferred line buffer used
 two extra BSRAM; explicit distributed RAM brought the total back to 44.
-The refactored worst pixel path is existing waterfall layout logic, from
-`picture/waterfall.center_20_s0` to
-`picture/waterfall.overlay_layout/center_pixels_32_s0`: 17 logic levels,
-5.899 ns routing (45.308% of data-path delay). The preferred 85 MHz goal
-was not achieved.
+
+For the optimized RTL, a separate Gowin build added only `report_timing`
+queries to an isolated copy of the SDC; it did not alter clock or pin
+constraints. The following WNS values are directly reported for paths within
+each clock domain, not derived from rounded Fmax values:
+
+| Domain | Required | Setup WNS | Hold WNS | Setup / hold TNS |
+|---|---:|---:|---:|---:|
+| `clk` | 27 MHz | +21.560 ns | +0.191 ns | 0 / 0 ns |
+| `pixel_clk` | 74.250 MHz | +1.905 ns | +0.074 ns | 0 / 0 ns |
+| `memory_clk` | 27 MHz | +28.799 ns | +0.202 ns | 0 / 0 ns |
+
+The reported `clk` to `memory_clk` setup/hold WNS is +24.559/+2.751 ns;
+the reverse direction is +19.575/+17.234 ns. This does not turn asynchronous
+CDC or unconstrained I/O into verified timing paths. The PLL-generated
+371.250 MHz `serial_clk` drives the OSER10 fast clock and CLKDIV, but Gowin
+reports no paths from which to calculate its Fmax or setup/hold WNS. Other
+automatic PLL clocks likewise report no paths. External SDRAM I/O timing is
+not fully constrained. Therefore the report cannot establish that *all*
+hardware timing requirements are met, despite the passing analyzed paths.
 
 ## Verification and limitations
 
-The complete `simulate.ps1` run passed, including the existing regression
+The complete final `simulate.ps1` run passed, including the existing regression
 suite, panel protocol and bank tests, video integration and three Python
 producer tests. The independent A/B renderer model checked 401,760 pixels.
 The renderer checks all six scales, all glyph rows,
@@ -121,6 +163,7 @@ netlist, not the routed Gowin netlist in the comparison above.
 The Gowin log also warns that `clk_d` uses generic clock routing. Reported
 zero TNS covers analyzed paths only: PLL-generated/no-path clocks, OSER10
 fast clock, SDRAM external I/O and asynchronous CDC are not all established
-by these timing numbers. The 74.250 MHz constraint was not weakened. Further
-clock/CDC review and a supported multi-seed place-and-route flow are needed
-before hardware-readiness can be claimed.
+by these timing numbers. The 74.250 MHz constraint was not weakened. The
+conditional requirement for a hardware-test bitstream is therefore not
+established; the existing workspace bitstream was not replaced. Further
+clock/CDC review is needed before claiming full timing coverage.
