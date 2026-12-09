@@ -1,6 +1,9 @@
 `default_nettype none
 
-module spectrum_text_renderer(
+module spectrum_text_renderer #(
+    parameter SDRAM_STATUS_ENABLE = 0,
+    parameter RF_ENABLE = 0
+) (
     input wire clk,
     input wire reset,
     input wire [11:0] x,
@@ -8,6 +11,14 @@ module spectrum_text_renderer(
     input wire [11:0] y,
     input wire [11:0] scale_top,
     input wire [11:0] filter_top,
+    input wire [11:0] status_left,
+    input wire [11:0] status_top,
+    input wire [1:0] status,
+    input wire rf_mode,
+    input wire [11:0] rf_x0, rf_x1, rf_x2,
+    input wire [4:0] rf_length0, rf_length1, rf_length2,
+    input wire [7:0] rf_char,
+    output wire [5:0] rf_address,
     input wire [11:0] scale_x0,
     input wire [11:0] scale_x1,
     input wire [11:0] scale_x2,
@@ -28,8 +39,10 @@ module spectrum_text_renderer(
     input wire [7:0] text_char,
     output wire [5:0] text_address,
     output reg pixel_on = 0,
-    output reg value_pixel_on = 0
+    output reg value_pixel_on = 0,
+    output reg status_pixel_on = 0
 );
+    wire rf_active = RF_ENABLE != 0 && rf_mode;
     localparam [3:0] AREA_NONE = 4'd0;
     localparam [3:0] AREA_WIDTH_NAME = 4'd1;
     localparam [3:0] AREA_WIDTH_VALUE = 4'd2;
@@ -44,13 +57,17 @@ module spectrum_text_renderer(
     localparam [3:0] AREA_SCALE2 = 4'd11;
     localparam [3:0] AREA_SCALE3 = 4'd12;
     localparam [3:0] AREA_SCALE4 = 4'd13;
+    localparam [3:0] AREA_STATUS = 4'd14;
 
     reg scale_row_valid = 0;
     reg filter_row_valid = 0;
     reg [2:0] scale_row = 0;
     reg [2:0] filter_row = 0;
+    reg status_row_valid = 0;
+    reg [2:0] status_row = 0;
     wire [11:0] scale_row_diff = y - scale_top;
     wire [11:0] filter_row_diff = y - filter_top;
+    wire [11:0] status_row_diff = y - status_top;
 
     always @(posedge clk) begin
         if (reset) begin
@@ -58,11 +75,15 @@ module spectrum_text_renderer(
             filter_row_valid <= 0;
             scale_row <= 0;
             filter_row <= 0;
+            status_row <= 0;
+            status_row_valid <= 0;
         end else if (line_start) begin
             scale_row <= scale_row_diff[3:1];
             filter_row <= filter_row_diff[3:1];
             scale_row_valid <= y >= scale_top && y < scale_top + 12'd14;
             filter_row_valid <= y >= filter_top && y < filter_top + 12'd14;
+            status_row <= status_row_diff[3:1];
+            status_row_valid <= y >= status_top && y < status_top + 12'd14;
         end
     end
 
@@ -71,7 +92,11 @@ module spectrum_text_renderer(
     always @* begin
         start_area = AREA_NONE;
         start_length = 0;
-        if (filter_row_valid) begin
+        if (SDRAM_STATUS_ENABLE && status_row_valid && x == status_left - 1'b1) begin
+            start_area = AREA_STATUS;
+            start_length = 5'd10;
+        end
+        if (start_area == AREA_NONE && filter_row_valid && !rf_active) begin
             if (x == width_label_x - 1'b1) begin
                 start_area = AREA_WIDTH_NAME;
                 start_length = 5'd5;
@@ -99,19 +124,28 @@ module spectrum_text_renderer(
             end
         end
         if (start_area == AREA_NONE && scale_row_valid) begin
-            if (x == scale_x0 - 1'b1) begin
+            if (rf_active && rf_length0 != 0 && x == rf_x0 - 1'b1) begin
+                start_area = AREA_SCALE0;
+                start_length = rf_length0;
+            end else if (rf_active && rf_length1 != 0 && x == rf_x1 - 1'b1) begin
+                start_area = AREA_SCALE1;
+                start_length = rf_length1;
+            end else if (rf_active && rf_length2 != 0 && x == rf_x2 - 1'b1) begin
+                start_area = AREA_SCALE2;
+                start_length = rf_length2;
+            end else if (!rf_active && x == scale_x0 - 1'b1) begin
                 start_area = AREA_SCALE0;
                 start_length = 5'd15;
-            end else if (x == scale_x1 - 1'b1) begin
+            end else if (!rf_active && x == scale_x1 - 1'b1) begin
                 start_area = AREA_SCALE1;
                 start_length = 5'd15;
-            end else if (x == scale_x2 - 1'b1) begin
+            end else if (!rf_active && x == scale_x2 - 1'b1) begin
                 start_area = AREA_SCALE2;
                 start_length = 5'd15;
-            end else if (x == scale_x3 - 1'b1) begin
+            end else if (!rf_active && x == scale_x3 - 1'b1) begin
                 start_area = AREA_SCALE3;
                 start_length = 5'd15;
-            end else if (x == scale_x4 - 1'b1) begin
+            end else if (!rf_active && x == scale_x4 - 1'b1) begin
                 start_area = AREA_SCALE4;
                 start_length = 5'd1;
             end
@@ -146,6 +180,9 @@ module spectrum_text_renderer(
         endcase
     end
     assign text_address = text_address_value;
+    assign rf_address = text_source_area == AREA_SCALE1 ? {2'd1, text_source_index} :
+                        text_source_area == AREA_SCALE2 ? {2'd2, text_source_index} :
+                                                         {2'd0, text_source_index};
 
     always @(posedge clk) begin
         if (reset) begin
@@ -192,6 +229,7 @@ module spectrum_text_renderer(
     reg [2:0] row_s1 = 0;
     reg valid_s1 = 0;
     reg value_s1 = 0;
+    reg status_s1 = 0;
     reg [7:0] selected_char;
     always @* begin
         selected_char = 8'h20;
@@ -243,7 +281,8 @@ module spectrum_text_renderer(
             end
             AREA_CONTOUR_VALUE: selected_char = text_char;
             AREA_SCALE0: begin
-                case (index)
+                if (rf_active) selected_char = index < rf_length0 ? rf_char : 8'h20;
+                else case (index)
                     0, 12: selected_char = "0";
                     13: selected_char = ".";
                     14: selected_char = "5";
@@ -251,7 +290,8 @@ module spectrum_text_renderer(
                 endcase
             end
             AREA_SCALE1: begin
-                case (index)
+                if (rf_active) selected_char = index < rf_length1 ? rf_char : 8'h20;
+                else case (index)
                     0, 12: selected_char = "1";
                     13: selected_char = ".";
                     14: selected_char = "5";
@@ -259,7 +299,8 @@ module spectrum_text_renderer(
                 endcase
             end
             AREA_SCALE2: begin
-                case (index)
+                if (rf_active) selected_char = index < rf_length2 ? rf_char : 8'h20;
+                else case (index)
                     0, 12: selected_char = "2";
                     13: selected_char = ".";
                     14: selected_char = "5";
@@ -275,6 +316,36 @@ module spectrum_text_renderer(
                 endcase
             end
             AREA_SCALE4: selected_char = "4";
+            AREA_STATUS: begin
+                case (index)
+                    0: selected_char = "S";
+                    1: selected_char = "D";
+                    2: selected_char = "R";
+                    3: selected_char = "A";
+                    4: selected_char = "M";
+                    5: selected_char = " ";
+                    6: case (status)
+                        0: selected_char = "I";
+                        1: selected_char = "T";
+                        2: selected_char = "O";
+                        default: selected_char = "E";
+                    endcase
+                    7: case (status)
+                        0: selected_char = "N";
+                        1: selected_char = "E";
+                        2: selected_char = "K";
+                        default: selected_char = "R";
+                    endcase
+                    8: case (status)
+                        0: selected_char = "I";
+                        1: selected_char = "S";
+                        3: selected_char = "R";
+                        default: selected_char = " ";
+                    endcase
+                    9: if (status == 0 || status == 1) selected_char = "T";
+                    default: selected_char = " ";
+                endcase
+            end
             default: selected_char = 8'h20;
         endcase
     end
@@ -286,15 +357,19 @@ module spectrum_text_renderer(
             row_s1 <= 0;
             valid_s1 <= 0;
             value_s1 <= 0;
+            status_s1 <= 0;
         end else begin
             char_s1 <= selected_char;
             col_s1 <= col;
-            row_s1 <= (area == AREA_SCALE0 || area == AREA_SCALE1 ||
+            row_s1 <= area == AREA_STATUS ? status_row :
+                      (area == AREA_SCALE0 || area == AREA_SCALE1 ||
                        area == AREA_SCALE2 || area == AREA_SCALE3 ||
                        area == AREA_SCALE4) ? scale_row : filter_row;
             valid_s1 <= running && col != 3'd5 &&
-                ((area >= AREA_SCALE0 && area <= AREA_SCALE4)
+                (area == AREA_STATUS ? status_row_valid :
+                 (area >= AREA_SCALE0 && area <= AREA_SCALE4)
                     ? scale_row_valid : filter_row_valid);
+            status_s1 <= area == AREA_STATUS;
             value_s1 <= running &&
                 (area == AREA_WIDTH_VALUE || area == AREA_SHIFT_VALUE ||
                  area == AREA_NOTCH_VALUE || area == AREA_CONTOUR_VALUE);
@@ -331,9 +406,11 @@ module spectrum_text_renderer(
         if (reset) begin
             pixel_on <= 0;
             value_pixel_on <= 0;
+            status_pixel_on <= 0;
         end else begin
-            pixel_on <= valid_s1 && glyph_bit;
+            pixel_on <= valid_s1 && glyph_bit && !status_s1;
             value_pixel_on <= valid_s1 && value_s1 && glyph_bit;
+            status_pixel_on <= valid_s1 && status_s1 && glyph_bit;
         end
     end
 

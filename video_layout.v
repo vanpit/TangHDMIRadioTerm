@@ -49,6 +49,8 @@ module video_layout(
     output reg [11:0] freq_height = 12'd28,
     output reg [11:0] alert_left = 0,
     output reg [11:0] alert_top = 0,
+    output reg [11:0] status_left = 12'd16,
+    output reg [11:0] status_top = 12'd4,
     output reg spectrum_display_enable = 0,
     output reg [11:0] spectrum_left = 12'd64,
     output reg [11:0] spectrum_top = 12'd584,
@@ -237,6 +239,8 @@ module video_layout(
             freq_height <= s2_freq_height;
             alert_left <= s2_alert_left;
             alert_top <= s2_alert_top;
+            status_left <= 12'd16;
+            status_top <= 12'd4;
         end
     end
 
@@ -312,6 +316,140 @@ module video_layout(
         end else if (vblank) begin
             spectrum_display_enable <=
                 spectrum_enable_committed && normal_display_enable;
+        end
+    end
+endmodule
+
+`default_nettype wire
+
+`default_nettype none
+
+module waterfall_scale_layout (
+    input wire clk, input wire reset, input wire vblank,
+    input wire [11:0] graph_left, graph_right,
+    input wire [4:0] middle_length, right_length,
+    output reg [11:0] x0 = 12'd64,
+    output reg [11:0] x1 = 12'd640,
+    output reg [11:0] x2 = 12'd1216
+);
+    wire [11:0] middle_half_width =
+        ({7'b0, middle_length} << 2) + ({7'b0, middle_length} << 1);
+    wire [11:0] right_width =
+        ({7'b0, right_length} << 3) + ({7'b0, right_length} << 2);
+    always @(posedge clk) begin
+        if (reset) begin
+            x0 <= 12'd64; x1 <= 12'd640; x2 <= 12'd1216;
+        end else if (vblank) begin
+            x0 <= graph_left;
+            x1 <= graph_left + 12'd576 - middle_half_width;
+            x2 <= graph_right - right_width;
+        end
+    end
+endmodule
+
+`default_nettype wire
+
+`default_nettype none
+
+// Host positions use signed Q16.16 fractions of the 1152-pixel RF range.
+module waterfall_overlay_layout #(
+    parameter integer CENTER_LINE_WIDTH = 3,
+    parameter integer EDGE_LINE_WIDTH = 2
+) (
+    input wire clk, input wire reset, input wire vblank,
+    input wire [3:0] flags,
+    input wire [31:0] center, left, right,
+    input wire [11:0] graph_left, graph_right,
+    output reg center_visible = 0,
+    output reg left_visible = 0,
+    output reg right_visible = 0,
+    output reg shade_visible = 0,
+    output reg [CENTER_LINE_WIDTH*12-1:0] center_pixels = 0,
+    output reg [EDGE_LINE_WIDTH*12-1:0] left_pixels = 0,
+    output reg [EDGE_LINE_WIDTH*12-1:0] right_pixels = 0
+);
+    function [16:0] clamp;
+        input [31:0] position;
+        begin
+            if ($signed(position) < 0) clamp = 0;
+            else if ($signed(position) > 32'sd65536) clamp = 17'd65536;
+            else clamp = position[16:0];
+        end
+    endfunction
+
+    function in_range;
+        input [31:0] position;
+        begin
+            in_range = $signed(position) >= 0 && $signed(position) <= 32'sd65536;
+        end
+    endfunction
+
+    function [11:0] position_x;
+        input [31:0] position;
+        input [11:0] origin;
+        reg [27:0] value, scaled;
+        begin
+            value = {11'b0, clamp(position)};
+            scaled = (value << 10) + (value << 7) - value;
+            position_x = origin + scaled[27:16];
+        end
+    endfunction
+
+    function [11:0] clipped_pixel;
+        input [11:0] position;
+        input [11:0] minimum;
+        input [11:0] maximum;
+        input integer offset;
+        integer candidate;
+        begin
+            candidate = position;
+            candidate = candidate + offset;
+            if (candidate < minimum) candidate = minimum;
+            if (candidate > maximum) candidate = maximum;
+            clipped_pixel = candidate[11:0];
+        end
+    endfunction
+
+    wire [11:0] center_position_x = position_x(center, graph_left);
+    wire [11:0] left_position_x = position_x(left, graph_left);
+    wire [11:0] right_position_x = position_x(right, graph_left);
+    integer pixel_index;
+
+    always @(posedge clk) begin
+        if (reset) begin
+            center_visible <= 0; left_visible <= 0; right_visible <= 0;
+            shade_visible <= 0;
+            center_pixels <= 0; left_pixels <= 0; right_pixels <= 0;
+        end else if (vblank) begin
+            for (pixel_index = 0; pixel_index < CENTER_LINE_WIDTH; pixel_index = pixel_index + 1) begin
+                if (pixel_index == CENTER_LINE_WIDTH / 2)
+                    center_pixels[pixel_index*12 +: 12] <= center_position_x;
+                else
+                    center_pixels[pixel_index*12 +: 12] <= clipped_pixel(
+                        center_position_x,
+                        graph_left, graph_right - 1'b1,
+                        pixel_index - CENTER_LINE_WIDTH / 2);
+            end
+            for (pixel_index = 0; pixel_index < EDGE_LINE_WIDTH; pixel_index = pixel_index + 1) begin
+                if (pixel_index == EDGE_LINE_WIDTH / 2) begin
+                    left_pixels[pixel_index*12 +: 12] <= left_position_x;
+                    right_pixels[pixel_index*12 +: 12] <= right_position_x;
+                end else begin
+                    left_pixels[pixel_index*12 +: 12] <= clipped_pixel(
+                        left_position_x,
+                        graph_left, graph_right - 1'b1,
+                        pixel_index - EDGE_LINE_WIDTH / 2);
+                    right_pixels[pixel_index*12 +: 12] <= clipped_pixel(
+                        right_position_x,
+                        graph_left, graph_right - 1'b1,
+                        pixel_index - EDGE_LINE_WIDTH / 2);
+                end
+            end
+            center_visible <= flags[0] && in_range(center);
+            left_visible <= flags[1] && in_range(left);
+            right_visible <= flags[2] && in_range(right);
+            shade_visible <= flags[3] && $signed(left) <= $signed(right) &&
+                             $signed(right) >= 0 && $signed(left) <= 32'sd65536;
         end
     end
 endmodule

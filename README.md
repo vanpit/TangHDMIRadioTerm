@@ -23,6 +23,13 @@ LED0 (FPGA pin 15) indicates UART reception: it lights for 100 ms after each
 valid UART byte and remains lit while bytes arrive less than 100 ms apart. It
 does not indicate whether a complete protocol frame was accepted.
 
+The lower panel can alternatively display an SDR waterfall backed by SDRAM.
+The default remains the audio spectrum. The waterfall build is experimental:
+its SDRAM pin timing is not fully constrained and this implementation has not
+been verified on hardware. See
+[`docs/waterfall-uart-protocol.md`](docs/waterfall-uart-protocol.md) and
+[`docs/sdram-integration.md`](docs/sdram-integration.md).
+
 ## Renderer architecture
 
 The HDMI renderer is split into dedicated modules composed by `video.v`:
@@ -40,7 +47,8 @@ The HDMI renderer is split into dedicated modules composed by `video.v`:
   are fetched from the 128-bit buses, which are never carried through the
   pipeline.
 - `spectrum_text_renderer.v` — one counter-based renderer and glyph decoder
-  shared by the spectrum scale labels, filter names and filter values.
+  shared by the spectrum scale labels, filter names, filter values and SDRAM
+  status.
   It selects one narrow character per pixel and keeps the existing two-cycle
   pixel classification latency.
 - `spectrum_renderer.v` — spectrum and filter overlays. CONTOUR uses bright
