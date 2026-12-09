@@ -15,10 +15,12 @@ module waterfall_renderer_sim;
     waterfall_renderer dut (
         .clk(clk), .reset(reset), .x_next(x), .y(y),
         .enable(enable), .line_valid(line_valid),
-        .left(12'd4), .right(12'd12), .top(12'd5), .bottom(12'd6),
+        .left(12'd2), .right(12'd12), .top(12'd5), .bottom(12'd6),
         .center_visible(1'b1), .left_visible(1'b1), .right_visible(1'b1),
-        .shade_visible(1'b1), .center_x(12'd6), .left_x(12'd6),
-        .right_x(12'd9), .shade_intensity(8'd128),
+        .shade_visible(1'b1), .left_x(12'd6), .right_x(12'd10),
+        .center_pixels({12'd7, 12'd6, 12'd5}),
+        .left_pixels({12'd5, 12'd4}), .right_pixels({12'd8, 12'd7}),
+        .shade_intensity(8'd255),
         .read_address(read_address), .intensity(intensity),
         .pixel_on(pixel_on), .rgb(rgb)
     );
@@ -28,16 +30,19 @@ module waterfall_renderer_sim;
             @(negedge clk); x = n;
             @(posedge clk); #1;
             if (n >= 2) begin
-                if (pixel_on !== (previous1 >= 4 && previous1 < 12))
+                if (pixel_on !== (previous1 >= 2 && previous1 < 12))
                     $fatal(1, "Pixel alignment error at %0d", previous1);
-                if (previous1 == 6 && rgb !== 24'hffffff)
-                    $fatal(1, "Center must win over boundary");
-                if (previous1 == 9 && rgb !== 24'hff9000)
-                    $fatal(1, "Band boundary missing");
-                if (previous1 == 4 && rgb !== 24'h000010)
-                    $fatal(1, "First sample/palette misaligned: %h", rgb);
-                if (previous1 == 7 && rgb[23:16] == 0)
+                if ((previous1 == 5 || previous1 == 6 || previous1 == 7) &&
+                    rgb !== 24'hffffff)
+                    $fatal(1, "Three-pixel center or priority error at %0d: %h", previous1, rgb);
+                if ((previous1 == 4 || previous1 == 8) &&
+                    rgb !== 24'hff9000)
+                    $fatal(1, "Two-pixel boundary or center priority error at %0d: %h",
+                           previous1, rgb);
+                if (previous1 == 9 && rgb[15:8] == 0)
                     $fatal(1, "Band tint missing");
+                if (previous1 == 2 && rgb !== 24'h000010)
+                    $fatal(1, "First sample/palette misaligned: %h", rgb);
             end
             previous1 = previous0;
             previous0 = x;

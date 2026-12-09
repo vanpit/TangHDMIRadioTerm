@@ -352,18 +352,21 @@ endmodule
 `default_nettype none
 
 // Host positions use signed Q16.16 fractions of the 1152-pixel RF range.
-module waterfall_overlay_layout (
+module waterfall_overlay_layout #(
+    parameter integer CENTER_LINE_WIDTH = 3,
+    parameter integer EDGE_LINE_WIDTH = 2
+) (
     input wire clk, input wire reset, input wire vblank,
     input wire [3:0] flags,
     input wire [31:0] center, left, right,
-    input wire [11:0] graph_left,
+    input wire [11:0] graph_left, graph_right,
     output reg center_visible = 0,
     output reg left_visible = 0,
     output reg right_visible = 0,
     output reg shade_visible = 0,
-    output reg [11:0] center_x = 0,
-    output reg [11:0] left_x = 0,
-    output reg [11:0] right_x = 0
+    output reg [CENTER_LINE_WIDTH*12-1:0] center_pixels = 0,
+    output reg [EDGE_LINE_WIDTH*12-1:0] left_pixels = 0,
+    output reg [EDGE_LINE_WIDTH*12-1:0] right_pixels = 0
 );
     function [16:0] clamp;
         input [31:0] position;
@@ -392,15 +395,56 @@ module waterfall_overlay_layout (
         end
     endfunction
 
+    function [11:0] clipped_pixel;
+        input [11:0] position;
+        input [11:0] minimum;
+        input [11:0] maximum;
+        input integer offset;
+        integer candidate;
+        begin
+            candidate = position;
+            candidate = candidate + offset;
+            if (candidate < minimum) candidate = minimum;
+            if (candidate > maximum) candidate = maximum;
+            clipped_pixel = candidate[11:0];
+        end
+    endfunction
+
+    wire [11:0] center_position_x = position_x(center, graph_left);
+    wire [11:0] left_position_x = position_x(left, graph_left);
+    wire [11:0] right_position_x = position_x(right, graph_left);
+    integer pixel_index;
+
     always @(posedge clk) begin
         if (reset) begin
             center_visible <= 0; left_visible <= 0; right_visible <= 0;
             shade_visible <= 0;
-            center_x <= 0; left_x <= 0; right_x <= 0;
+            center_pixels <= 0; left_pixels <= 0; right_pixels <= 0;
         end else if (vblank) begin
-            center_x <= position_x(center, graph_left);
-            left_x <= position_x(left, graph_left);
-            right_x <= position_x(right, graph_left);
+            for (pixel_index = 0; pixel_index < CENTER_LINE_WIDTH; pixel_index = pixel_index + 1) begin
+                if (pixel_index == CENTER_LINE_WIDTH / 2)
+                    center_pixels[pixel_index*12 +: 12] <= center_position_x;
+                else
+                    center_pixels[pixel_index*12 +: 12] <= clipped_pixel(
+                        center_position_x,
+                        graph_left, graph_right - 1'b1,
+                        pixel_index - CENTER_LINE_WIDTH / 2);
+            end
+            for (pixel_index = 0; pixel_index < EDGE_LINE_WIDTH; pixel_index = pixel_index + 1) begin
+                if (pixel_index == EDGE_LINE_WIDTH / 2) begin
+                    left_pixels[pixel_index*12 +: 12] <= left_position_x;
+                    right_pixels[pixel_index*12 +: 12] <= right_position_x;
+                end else begin
+                    left_pixels[pixel_index*12 +: 12] <= clipped_pixel(
+                        left_position_x,
+                        graph_left, graph_right - 1'b1,
+                        pixel_index - EDGE_LINE_WIDTH / 2);
+                    right_pixels[pixel_index*12 +: 12] <= clipped_pixel(
+                        right_position_x,
+                        graph_left, graph_right - 1'b1,
+                        pixel_index - EDGE_LINE_WIDTH / 2);
+                end
+            end
             center_visible <= flags[0] && in_range(center);
             left_visible <= flags[1] && in_range(left);
             right_visible <= flags[2] && in_range(right);

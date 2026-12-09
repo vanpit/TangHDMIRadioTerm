@@ -5,16 +5,22 @@ module waterfall_overlay_layout_sim;
     reg [3:0] flags = 4'hf;
     reg [31:0] center = 32'd32768, left = -32'sd65536, right = 32'd131072;
     wire center_visible, left_visible, right_visible, shade_visible;
-    wire [11:0] center_x, left_x, right_x;
+    wire [35:0] center_pixels;
+    wire [23:0] left_pixels, right_pixels;
+    wire [11:0] center_x = center_pixels[23:12];
+    wire [11:0] left_x = left_pixels[23:12];
+    wire [11:0] right_x = right_pixels[23:12];
     reg [4:0] middle_length = 0, right_length = 16;
     wire [11:0] scale_x0, scale_x1, scale_x2;
     always #5 clk = ~clk;
     waterfall_overlay_layout dut (
         .clk(clk), .reset(reset), .vblank(vblank), .flags(flags),
         .center(center), .left(left), .right(right), .graph_left(12'd64),
+        .graph_right(12'd1216),
         .center_visible(center_visible), .left_visible(left_visible),
         .right_visible(right_visible), .shade_visible(shade_visible),
-        .center_x(center_x), .left_x(left_x), .right_x(right_x)
+        .center_pixels(center_pixels), .left_pixels(left_pixels),
+        .right_pixels(right_pixels)
     );
     waterfall_scale_layout scale (
         .clk(clk), .reset(reset), .vblank(vblank),
@@ -31,6 +37,11 @@ module waterfall_overlay_layout_sim;
         if (!center_visible || left_visible || right_visible || !shade_visible ||
             center_x != 639 || left_x != 64 || right_x != 1215)
             $fatal(1, "Clipping/position incorrect: %d %d %d", center_x, left_x, right_x);
+        if (center_pixels[11:0] != 638 || center_pixels[23:12] != 639 ||
+            center_pixels[35:24] != 640 || left_pixels[11:0] != 64 ||
+            left_pixels[23:12] != 64 || right_pixels[11:0] != 1214 ||
+            right_pixels[23:12] != 1215)
+            $fatal(1, "Line width or graph-edge clipping incorrect");
         if (scale_x0 != 64 || scale_x1 != 640 || scale_x2 != 1024)
             $fatal(1, "Empty and maximum-length RF scale alignment incorrect");
         middle_length = 16; right_length = 0;
@@ -45,6 +56,15 @@ module waterfall_overlay_layout_sim;
             $fatal(1, "Out-of-range/reversed band handling failed");
         if (scale_x1 != 544 || scale_x2 != 1216)
             $fatal(1, "RF scale positions did not commit at vblank");
+        center = 0; left = 0; right = 32'd65536;
+        repeat (2) @(negedge clk);
+        vblank = 1;
+        @(negedge clk); vblank = 0;
+        if (center_pixels[11:0] != 64 || center_pixels[23:12] != 64 ||
+            center_pixels[35:24] != 65 || left_pixels[11:0] != 64 ||
+            left_pixels[23:12] != 64 || right_pixels[11:0] != 1214 ||
+            right_pixels[23:12] != 1215)
+            $fatal(1, "Line clipping failed at both graph boundaries");
         $display("PASS: normalized overlay clipping and vblank commit");
         $finish;
     end

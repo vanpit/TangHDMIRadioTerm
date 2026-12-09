@@ -54,6 +54,26 @@ module top_sim;
         end
     endtask
 
+    task check_memory_to_clk_crossing;
+        begin
+            wait (!dut.memory_reset);
+            force dut.waterfall_line_release = 1'b1;
+            force dut.waterfall_memory_ack = 1'b1;
+            @(negedge clk);
+            #1;
+            if (dut.waterfall_release_negedge !== 1'b1 ||
+                dut.waterfall_memory_ack_negedge !== 1'b1)
+                $fatal(1, "Memory-to-clk signals were not captured on the falling edge");
+            @(posedge clk);
+            #1;
+            if (dut.waterfall_release_meta !== 1'b1 ||
+                dut.waterfall_config.memory_ack_meta !== 1'b1)
+                $fatal(1, "Falling-edge captures did not reach the first clk synchronizer stage");
+            release dut.waterfall_line_release;
+            release dut.waterfall_memory_ack;
+        end
+    endtask
+
     initial begin
         if (dut.pll.IDIV_SEL != 3 || dut.pll.FBDIV_SEL != 54 ||
             dut.pll.ODIV_SEL != 2 || dut.divider.DIV_MODE != "5")
@@ -71,6 +91,7 @@ module top_sim;
         check_pixel(0, 725, 0, 0, 1);
         check_pixel(0, 729, 0, 0, 1);
         check_pixel(0, 730, 0, 0, 0);
+        check_memory_to_clk_crossing();
         @(negedge clk);
         dut.picture.timing.x = 12'd1649;
         dut.picture.timing.y = 12'd749;

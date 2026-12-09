@@ -81,6 +81,7 @@ module top #(
     wire [10:0] waterfall_sample_address, waterfall_stage_address;
     wire [7:0] waterfall_sample_data, waterfall_stage_data;
     wire waterfall_line_release;
+    reg waterfall_release_negedge = 0, waterfall_memory_ack_negedge = 0;
     reg waterfall_release_meta = 0, waterfall_release_sync = 0;
     wire waterfall_frame_toggle, waterfall_read_toggle, waterfall_request_bank;
     wire [6:0] waterfall_read_row;
@@ -127,7 +128,7 @@ module top #(
 
     waterfall_config_protocol waterfall_config (
         .clk(clk), .reset(!locked), .rx_data(received_byte), .rx_valid(received_valid),
-        .pixel_ack(waterfall_config_ack), .memory_ack(waterfall_memory_ack),
+        .pixel_ack(waterfall_config_ack), .memory_ack(waterfall_memory_ack_negedge),
         .config_toggle(waterfall_config_toggle), .display_mode(waterfall_mode),
         .overlay_flags(waterfall_flags), .overlay_intensity(waterfall_shade),
         .center(waterfall_center), .left(waterfall_left), .right(waterfall_right),
@@ -144,7 +145,7 @@ module top #(
         .sample_data(waterfall_sample_data)
     );
     always @(posedge clk) begin
-        waterfall_release_meta <= waterfall_line_release;
+        waterfall_release_meta <= waterfall_release_negedge;
         waterfall_release_sync <= waterfall_release_meta;
     end
     waterfall_staging_buffer waterfall_staging (
@@ -276,6 +277,15 @@ module top #(
         else memory_reset_sync <= {memory_reset_sync[0], 1'b0};
     end
     wire memory_reset = memory_reset_sync[1];
+    always @(negedge memory_clk or posedge memory_reset) begin
+        if (memory_reset) begin
+            waterfall_release_negedge <= 0;
+            waterfall_memory_ack_negedge <= 0;
+        end else begin
+            waterfall_release_negedge <= waterfall_line_release;
+            waterfall_memory_ack_negedge <= waterfall_memory_ack;
+        end
+    end
     wire memory_initialized, memory_ready, memory_done;
     wire memory_valid, memory_write, memory_word_valid;
     wire [22:0] memory_address;

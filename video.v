@@ -11,7 +11,9 @@
 module video #(
     parameter PIPELINE_DELAY = 11,
     parameter SDRAM_STATUS_ENABLE = 0,
-    parameter WATERFALL_ENABLE = 0
+    parameter WATERFALL_ENABLE = 0,
+    parameter WATERFALL_CENTER_LINE_WIDTH = 3,
+    parameter WATERFALL_EDGE_LINE_WIDTH = 2
 )(
     input wire clk,
     input wire reset,
@@ -534,8 +536,12 @@ module video #(
         reg [5:0] copy_index = 0;
         reg [7:0] copy_byte;
         wire center_visible, left_visible, right_visible, shade_visible;
-        wire [11:0] center_x, left_x, right_x;
+        wire [WATERFALL_CENTER_LINE_WIDTH*12-1:0] center_pixels;
+        wire [WATERFALL_EDGE_LINE_WIDTH*12-1:0] left_pixels, right_pixels;
+        wire [11:0] left_x, right_x;
         wire display_bank, display_valid;
+        assign left_x = left_pixels[(WATERFALL_EDGE_LINE_WIDTH / 2)*12 +: 12];
+        assign right_x = right_pixels[(WATERFALL_EDGE_LINE_WIDTH / 2)*12 +: 12];
 
         always @* begin
             case (copy_index[5:4])
@@ -582,12 +588,17 @@ module video #(
                 end
             end
         end
-        waterfall_overlay_layout overlay_layout (
+        waterfall_overlay_layout #(
+            .CENTER_LINE_WIDTH(WATERFALL_CENTER_LINE_WIDTH),
+            .EDGE_LINE_WIDTH(WATERFALL_EDGE_LINE_WIDTH)
+        ) overlay_layout (
             .clk(clk), .reset(reset), .vblank(vblank), .flags(flags),
             .center(center), .left(left), .right(right), .graph_left(spectrum_left),
+            .graph_right(spectrum_right),
             .center_visible(center_visible), .left_visible(left_visible),
             .right_visible(right_visible), .shade_visible(shade_visible),
-            .center_x(center_x), .left_x(left_x), .right_x(right_x)
+            .center_pixels(center_pixels), .left_pixels(left_pixels),
+            .right_pixels(right_pixels)
         );
         waterfall_scale_layout scale_layout (
             .clk(clk), .reset(reset), .vblank(vblank),
@@ -605,14 +616,19 @@ module video #(
             .ack_toggle(waterfall_read_ack), .ack_has_data(waterfall_read_has_data),
             .display_bank(display_bank), .display_valid(display_valid)
         );
-        waterfall_renderer renderer (
+        waterfall_renderer #(
+            .CENTER_LINE_WIDTH(WATERFALL_CENTER_LINE_WIDTH),
+            .EDGE_LINE_WIDTH(WATERFALL_EDGE_LINE_WIDTH)
+        ) renderer (
             .clk(clk), .reset(reset), .x_next(x_next), .y(y),
             .enable(mode_pixel && normal_mode_sync), .line_valid(display_valid),
             .left(spectrum_left), .right(spectrum_right),
             .top(spectrum_top), .bottom(spectrum_scale_top),
             .center_visible(center_visible), .left_visible(left_visible),
             .right_visible(right_visible), .shade_visible(shade_visible),
-            .center_x(center_x), .left_x(left_x), .right_x(right_x),
+            .left_x(left_x), .right_x(right_x),
+            .center_pixels(center_pixels), .left_pixels(left_pixels),
+            .right_pixels(right_pixels),
             .shade_intensity(shade), .read_address(waterfall_read_address),
             .intensity(waterfall_intensity), .pixel_on(waterfall_on_s2),
             .rgb(waterfall_rgb_s2)
