@@ -102,7 +102,11 @@ module video_layout(
     output reg spectrum_contour_enable = 0,
     output reg [11:0] contour_x = 12'd640,
     output reg [11:0] contour_x_left = 12'd608,
-    output reg [11:0] contour_x_right = 12'd672
+    output reg [11:0] contour_x_right = 12'd672,
+    output reg [11:0] status_panel_clip_left = 12'd16,
+    output reg [11:0] status_panel_clip_top = 12'd16,
+    output reg [11:0] status_panel_clip_right = 12'd1040,
+    output reg [11:0] status_panel_clip_bottom = 12'd208
 );
     localparam [11:0] LOGO_CORNER_SIZE = 12'd150;
     localparam [11:0] LOGO_CENTER_SIZE = 12'd600;
@@ -241,6 +245,18 @@ module video_layout(
             alert_top <= s2_alert_top;
             status_left <= 12'd16;
             status_top <= 12'd4;
+            status_panel_clip_left <= 12'd16;
+            status_panel_clip_top <= 12'd16;
+            if (s2_corner && s2_logo_left <= 12'd1040)
+                status_panel_clip_right <= s2_logo_left == 0 ? 12'd0 : s2_logo_left - 12'd1;
+            else
+                status_panel_clip_right <= 12'd1040;
+            if (!s2_corner && s2_logo_top < s2_alert_top && s2_logo_top < 12'd208)
+                status_panel_clip_bottom <= s2_logo_top;
+            else if (s2_alert_top < 12'd208)
+                status_panel_clip_bottom <= s2_alert_top;
+            else
+                status_panel_clip_bottom <= 12'd208;
         end
     end
 
@@ -384,14 +400,13 @@ module waterfall_overlay_layout #(
         end
     endfunction
 
-    function [11:0] position_x;
+    function [11:0] scaled_position;
         input [31:0] position;
-        input [11:0] origin;
         reg [27:0] value, scaled;
         begin
             value = {11'b0, clamp(position)};
             scaled = (value << 10) + (value << 7) - value;
-            position_x = origin + scaled[27:16];
+            scaled_position = scaled[27:16];
         end
     endfunction
 
@@ -410,46 +425,68 @@ module waterfall_overlay_layout #(
         end
     endfunction
 
-    wire [11:0] center_position_x = position_x(center, graph_left);
-    wire [11:0] left_position_x = position_x(left, graph_left);
-    wire [11:0] right_position_x = position_x(right, graph_left);
+    reg [11:0] center_scaled = 0, left_scaled = 0, right_scaled = 0;
+    reg [11:0] graph_left_s1 = 0, graph_right_s1 = 0;
+    reg [11:0] center_position_x = 0, left_position_x = 0, right_position_x = 0;
+    reg [11:0] graph_left_s2 = 0, graph_right_s2 = 0;
+    reg [3:0] visible_s1 = 0, visible_s2 = 0;
     integer pixel_index;
 
     always @(posedge clk) begin
         if (reset) begin
+            center_scaled <= 0; left_scaled <= 0; right_scaled <= 0;
+            graph_left_s1 <= 0; graph_right_s1 <= 0;
+            center_position_x <= 0; left_position_x <= 0; right_position_x <= 0;
+            graph_left_s2 <= 0; graph_right_s2 <= 0;
+            visible_s1 <= 0; visible_s2 <= 0;
             center_visible <= 0; left_visible <= 0; right_visible <= 0;
             shade_visible <= 0;
             center_pixels <= 0; left_pixels <= 0; right_pixels <= 0;
-        end else if (vblank) begin
-            for (pixel_index = 0; pixel_index < CENTER_LINE_WIDTH; pixel_index = pixel_index + 1) begin
-                if (pixel_index == CENTER_LINE_WIDTH / 2)
-                    center_pixels[pixel_index*12 +: 12] <= center_position_x;
-                else
-                    center_pixels[pixel_index*12 +: 12] <= clipped_pixel(
-                        center_position_x,
-                        graph_left, graph_right - 1'b1,
-                        pixel_index - CENTER_LINE_WIDTH / 2);
-            end
-            for (pixel_index = 0; pixel_index < EDGE_LINE_WIDTH; pixel_index = pixel_index + 1) begin
-                if (pixel_index == EDGE_LINE_WIDTH / 2) begin
-                    left_pixels[pixel_index*12 +: 12] <= left_position_x;
-                    right_pixels[pixel_index*12 +: 12] <= right_position_x;
-                end else begin
-                    left_pixels[pixel_index*12 +: 12] <= clipped_pixel(
-                        left_position_x,
-                        graph_left, graph_right - 1'b1,
-                        pixel_index - EDGE_LINE_WIDTH / 2);
-                    right_pixels[pixel_index*12 +: 12] <= clipped_pixel(
-                        right_position_x,
-                        graph_left, graph_right - 1'b1,
-                        pixel_index - EDGE_LINE_WIDTH / 2);
+        end else begin
+            center_scaled <= scaled_position(center);
+            left_scaled <= scaled_position(left);
+            right_scaled <= scaled_position(right);
+            graph_left_s1 <= graph_left;
+            graph_right_s1 <= graph_right;
+            visible_s1 <= {
+                flags[3] && $signed(left) <= $signed(right) &&
+                    $signed(right) >= 0 && $signed(left) <= 32'sd65536,
+                flags[2] && in_range(right), flags[1] && in_range(left),
+                flags[0] && in_range(center)
+            };
+            center_position_x <= graph_left_s1 + center_scaled;
+            left_position_x <= graph_left_s1 + left_scaled;
+            right_position_x <= graph_left_s1 + right_scaled;
+            graph_left_s2 <= graph_left_s1;
+            graph_right_s2 <= graph_right_s1;
+            visible_s2 <= visible_s1;
+            if (vblank) begin
+                for (pixel_index = 0; pixel_index < CENTER_LINE_WIDTH; pixel_index = pixel_index + 1) begin
+                    if (pixel_index == CENTER_LINE_WIDTH / 2)
+                        center_pixels[pixel_index*12 +: 12] <= center_position_x;
+                    else
+                        center_pixels[pixel_index*12 +: 12] <= clipped_pixel(
+                            center_position_x,
+                            graph_left_s2, graph_right_s2 - 1'b1,
+                            pixel_index - CENTER_LINE_WIDTH / 2);
                 end
+                for (pixel_index = 0; pixel_index < EDGE_LINE_WIDTH; pixel_index = pixel_index + 1) begin
+                    if (pixel_index == EDGE_LINE_WIDTH / 2) begin
+                        left_pixels[pixel_index*12 +: 12] <= left_position_x;
+                        right_pixels[pixel_index*12 +: 12] <= right_position_x;
+                    end else begin
+                        left_pixels[pixel_index*12 +: 12] <= clipped_pixel(
+                            left_position_x,
+                            graph_left_s2, graph_right_s2 - 1'b1,
+                            pixel_index - EDGE_LINE_WIDTH / 2);
+                        right_pixels[pixel_index*12 +: 12] <= clipped_pixel(
+                            right_position_x,
+                            graph_left_s2, graph_right_s2 - 1'b1,
+                            pixel_index - EDGE_LINE_WIDTH / 2);
+                    end
+                end
+                {shade_visible, right_visible, left_visible, center_visible} <= visible_s2;
             end
-            center_visible <= flags[0] && in_range(center);
-            left_visible <= flags[1] && in_range(left);
-            right_visible <= flags[2] && in_range(right);
-            shade_visible <= flags[3] && $signed(left) <= $signed(right) &&
-                             $signed(right) >= 0 && $signed(left) <= 32'sd65536;
         end
     end
 endmodule

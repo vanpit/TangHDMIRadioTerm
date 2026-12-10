@@ -91,6 +91,18 @@ module top #(
     wire [31:0] waterfall_buffer_data;
     wire [10:0] waterfall_pixel_address;
     wire [7:0] waterfall_pixel_data;
+    wire status_panel_config_toggle;
+    wire status_panel_visible;
+    wire [4:0] status_panel_count;
+    wire status_panel_ack_toggle;
+    wire status_write_enable, status_write_bank, status_order_write_enable;
+    wire status_order_write_bank, status_panel_read_bank;
+    wire [3:0] status_write_object, status_order_write_address, status_order_write_data;
+    wire [3:0] status_work_address, status_order_address, status_order_data;
+    wire [3:0] status_descriptor_address;
+    wire [4:0] status_write_offset;
+    wire [7:0] status_write_data, status_text_address, status_text_data;
+    wire [87:0] status_descriptor, status_work_descriptor;
 
     uart_rx #(.CLK_HZ(27000000), .BAUD(UART_BAUD)) receiver (
         .clk(clk),
@@ -124,6 +136,34 @@ module top #(
         .alert_color(alert_color), .alert_blink(alert_blink),
         .alert_phase(alert_phase),
         .config_update_toggle(main_config_update_toggle)
+    );
+
+    status_panel_banked_protocol status_panel (
+        .clk(clk), .reset(!locked),
+        .rx_data(received_byte), .rx_valid(received_valid),
+        .pixel_ack_toggle(status_panel_ack_toggle),
+        .config_toggle(status_panel_config_toggle),
+        .visible(status_panel_visible), .object_count(status_panel_count),
+        .write_enable(status_write_enable), .write_bank(status_write_bank),
+        .write_object(status_write_object), .write_offset(status_write_offset),
+        .write_data(status_write_data), .order_write_enable(status_order_write_enable),
+        .order_write_bank(status_order_write_bank),
+        .order_write_address(status_order_write_address),
+        .order_write_data(status_order_write_data),
+        .work_address(status_work_address), .work_descriptor(status_work_descriptor)
+    );
+    status_panel_banked_memory status_panel_memory (
+        .write_clk(clk), .write_enable(status_write_enable), .write_bank(status_write_bank),
+        .write_object(status_write_object), .write_offset(status_write_offset),
+        .write_data(status_write_data), .order_write_enable(status_order_write_enable),
+        .order_write_bank(status_order_write_bank),
+        .order_write_address(status_order_write_address),
+        .order_write_data(status_order_write_data),
+        .work_address(status_work_address), .work_descriptor(status_work_descriptor),
+        .read_clk(pixel_clk), .read_bank(status_panel_read_bank),
+        .order_address(status_order_address), .order_data(status_order_data),
+        .read_object(status_descriptor_address), .descriptor(status_descriptor),
+        .text_address(status_text_address), .text_data(status_text_data)
     );
 
     waterfall_config_protocol waterfall_config (
@@ -349,6 +389,14 @@ module top #(
         .frequency_color(main_frequency_color),
         .alert(main_alert), .alert_length(main_alert_length),
         .alert_color(main_alert_color), .alert_phase(alert_phase),
+        .status_panel_config_toggle(status_panel_config_toggle),
+        .status_panel_config_ack_toggle(status_panel_ack_toggle),
+        .status_panel_visible(status_panel_visible),
+        .status_panel_count(status_panel_count),
+        .status_panel_read_bank(status_panel_read_bank),
+        .status_order_address(status_order_address), .status_order_data(status_order_data),
+        .status_descriptor_address(status_descriptor_address), .status_descriptor(status_descriptor),
+        .status_text_address(status_text_address), .status_text_data(status_text_data),
         .main_config_toggle(main_config_toggle),
         .main_config_ack_toggle(main_config_ack_toggle),
         .packet_ready_toggle(spectrum_packet_ready_toggle),

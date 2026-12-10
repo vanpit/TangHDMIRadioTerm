@@ -370,6 +370,9 @@ module video_sim;
         if (dut.layout.alert_left != 616 || dut.layout.alert_top != 196 ||
             dut.layout.freq_height != 56)
             $fatal(1, "Alert geometry did not mirror the frequency");
+        if (dut.layout.status_panel_clip_bottom != 196 ||
+            dut.layout.status_panel_clip_right >= dut.layout.logo_left)
+            $fatal(1, "Status panel clipping overlaps alert or corner logo");
         sample_pixel(12'd624, 12'd196, 24'hff0000,
                      "Alert was not rendered above the frame");
         sample_pixel(12'd624, 12'd252, 24'h000000,
@@ -413,6 +416,8 @@ module video_sim;
             $fatal(1, "A long callsign was not scaled to fit the display");
         if (dut.layout.alert_left != 628 || dut.layout.alert_top != 238)
             $fatal(1, "Small alert geometry did not mirror the frequency");
+        if (dut.layout.status_panel_clip_bottom != 208)
+            $fatal(1, "Status panel clipping was incorrect for the small alert");
         sample_pixel(12'd632, 12'd238, 24'h12a556,
                      "Small alert glyph was not rendered");
 
@@ -457,6 +462,8 @@ module video_sim;
         if (dut.layout.logo_left != 340 || dut.layout.logo_top != 60 ||
             dut.layout.logo_size != 600 || dut.layout.logo_corner)
             $fatal(1, "Enlarged logo was not centered when entries were cleared");
+        if (dut.layout.status_panel_clip_bottom != 60)
+            $fatal(1, "Status panel clipping overlaps the central logo");
         if (dut.layout.spectrum_display_enable)
             $fatal(1, "Spectrum section was enabled on the logo screen");
         if (dut.layout.passband_x_left != 640 ||
