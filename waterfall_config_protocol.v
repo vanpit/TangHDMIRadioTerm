@@ -7,7 +7,9 @@ module waterfall_config_protocol #(
 ) (
     input wire clk, input wire reset,
     input wire [7:0] rx_data, input wire rx_valid,
+    input wire clear_request,
     input wire pixel_ack, input wire memory_ack,
+    output reg clear_busy = 0,
     output reg config_toggle = 0,
     output reg display_mode = 0,
     output reg [3:0] overlay_flags = 0,
@@ -41,6 +43,7 @@ module waterfall_config_protocol #(
     reg pixel_ack_meta = 0, pixel_ack_sync = 0;
     reg memory_ack_meta = 0, memory_ack_sync = 0;
     reg pending = 0, inflight = 0;
+    reg clear_published = 0;
 
     reg mode_work = 0;
     reg [3:0] flags_work = 0;
@@ -94,6 +97,8 @@ module waterfall_config_protocol #(
             memory_ack_sync <= 0;
             pending <= 0;
             inflight <= 0;
+            clear_busy <= 0;
+            clear_published <= 0;
             config_toggle <= 0;
             display_mode <= 0;
             overlay_flags <= 0;
@@ -119,7 +124,8 @@ module waterfall_config_protocol #(
                 memory_ack_sync == config_toggle) begin
                 inflight <= 0;
             end else if (!inflight && pending && !apply_active &&
-                         !(rx_valid && !binary_mode && ascii_state == 5)) begin
+                         !(rx_valid && !binary_mode && ascii_state == 5) &&
+                         !clear_request) begin
                 display_mode <= mode_work;
                 overlay_flags <= flags_work;
                 overlay_intensity <= intensity_work;
@@ -131,6 +137,8 @@ module waterfall_config_protocol #(
                 config_toggle <= !config_toggle;
                 pending <= 0;
                 inflight <= 1;
+                if (clear_busy)
+                    clear_published <= 1;
             end
 
             if (apply_active) begin
@@ -240,6 +248,27 @@ module waterfall_config_protocol #(
                     end
                     default: ascii_state <= 0;
                 endcase
+            end
+            if (clear_request) begin
+                mode_work <= 0;
+                flags_work <= 0;
+                intensity_work <= 0;
+                center_work <= 0;
+                left_work <= 0;
+                right_work <= 0;
+                range_work <= 0;
+                range_valid_work <= 0;
+                clear_work <= clear_work + 1'b1;
+                length0_work <= 0;
+                length1_work <= 0;
+                length2_work <= 0;
+                apply_active <= 0;
+                pending <= 1;
+                clear_busy <= 1;
+                clear_published <= 0;
+            end else if (clear_busy && clear_published && !inflight) begin
+                clear_busy <= 0;
+                clear_published <= 0;
             end
         end
     end

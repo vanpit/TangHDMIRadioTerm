@@ -23,7 +23,7 @@ field:
 |---|---:|---|
 | SOF | 1 byte | `0xA5` |
 | Version | 1 byte | `0x01` |
-| Command | 1 byte | `0x01` = set callsign; `0x02` = set frequency; `0x03` = clear entries; `0x04` = get device ID; `0x05` = set callsign colors; `0x06` = set frequency color; `0x07` = set alert; `0x08` = set alert style; `0x09` = clear alert; `0x84` = device ID response |
+| Command | 1 byte | `0x01` = set callsign; `0x02` = set frequency; `0x03` = clear entries; `0x04` = get device ID; `0x05` = set callsign colors; `0x06` = set frequency color; `0x07` = set alert; `0x08` = set alert style; `0x09` = clear alert; `0x14` = CLEAR_ALL; `0x84` = device ID response |
 | Length | 1 byte | 1 through 16 for callsign, frequency, alert and callsign colors; 3 for frequency color; 4 for alert style; 0 for clear, clear alert and get device ID; 20 for the device ID response |
 | Payload | Length bytes | Command-specific data: ASCII text for callsign, frequency, alert and device ID; binary bytes for color and style commands; absent for clear, clear alert and get device ID |
 | CRC-8 | 1 byte | CRC over Version through the last payload byte |
@@ -94,6 +94,17 @@ Strings are right-padded with spaces in their internal display buffers.
   restarts the visible phase. Clearing all entries restores the default style.
 - **`0x09` — clear alert:** length must be `0`. Clears only the alert text,
   leaving its style, callsign, frequency and their colors unchanged.
+- **`0x14` — CLEAR_ALL:** length must be `0`. Restores the empty startup
+  screen, retaining the logo and background. It clears callsign, frequency,
+  alert, status-panel objects including headings, audio spectrum, RF
+  waterfall history, and dynamic scales and markers. Display settings return
+  to their startup defaults. The operation is idempotent and uses vertical
+  blanking and the existing internal domain acknowledgements; it is not
+  instantaneous. A panel update already being validated or awaiting
+  publication cannot restore the panel after the clear finishes. Panel frames
+  received while the clear is in progress are discarded. No UART ACK is sent.
+  To populate the screen again, send new settings and data after allowing
+  time for the clear to complete.
 
 Use the conventional decimal point and unit text directly in the payload, for
 example `144.300 MHz`. The display has glyphs for digits, letters, and common
@@ -262,6 +273,12 @@ A5 01 03 00 54
 ```
 
 `54` is the CRC-8 for `01 03 00`.
+
+Clear all dynamic display content:
+
+```text
+A5 01 14 00 68
+```
 
 Request the device ID:
 

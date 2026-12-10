@@ -10,6 +10,8 @@ module spectrum_sim;
     reg packet_ack_toggle = 0;
     reg [0:0] read_bank = 0;
     reg config_ack_toggle = 0;
+    reg clear_request = 0;
+    wire clear_busy;
     wire packet_ready_toggle;
     wire packet_pending;
     wire [0:0] write_bank;
@@ -32,6 +34,7 @@ module spectrum_sim;
 
     spectrum_protocol #(.CLK_HZ(1000)) protocol (
         .clk(clk), .rx_data(rx_data), .rx_valid(rx_valid),
+        .clear_request(clear_request), .clear_busy(clear_busy),
         .packet_ack_toggle(packet_ack_toggle),
         .read_bank(read_bank), .config_ack_toggle(config_ack_toggle),
         .packet_ready_toggle(packet_ready_toggle), .packet_pending(packet_pending),
@@ -813,6 +816,30 @@ module spectrum_sim;
         run_apply_ack_case(65, 0, 8'hD0);
         run_apply_ack_case(0, 1, 8'hE0);
 
+        ascii_test_payload[0] = 1;
+        send_ascii_command(8'h0A, 1, 0);
+        if (!spectrum_enable) $fatal(1, "spectrum setup failed");
+        prepare_packet(1, 42, 0);
+        send_prepared_packet();
+        await_packet();
+        if (!fresh_frame) $fatal(1, "spectrum frame setup failed");
+        @(negedge clk); clear_request = 1;
+        @(negedge clk); clear_request = 0;
+        repeat (5) @(negedge clk);
+        if (!clear_busy || fresh_frame || !spectrum_enable)
+            $fatal(1, "clear changed an unacknowledged snapshot or lost the request");
+        acknowledge_config();
+        repeat (8) @(negedge clk);
+        if (spectrum_enable || passband_enable || notch_enable || contour_enable ||
+            width_length || shift_length || notch_text_length || contour_text_length)
+            $fatal(1, "cleared spectrum configuration not published");
+        acknowledge_config();
+        repeat (8) @(negedge clk);
+        if (!clear_busy) $fatal(1, "clear completed before old packet ACK");
+        acknowledge_packet(frame_write_bank);
+        repeat (8) @(negedge clk);
+        if (clear_busy || fresh_frame)
+            $fatal(1, "old spectrum packet survived clear");
         $display("PASS: spectrum buffer, COBS/A5 integrity, ACK/apply races and configuration coalescing");
         $finish;
     end

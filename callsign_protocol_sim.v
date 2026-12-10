@@ -16,9 +16,13 @@ module callsign_protocol_sim;
     wire [4:0] alert_length;
     wire [23:0] alert_color;
     wire alert_blink, alert_phase;
+    wire clear_all_request;
+    integer clear_requests = 0;
     integer blink_cycles_remaining;
 
     always #5 clk = ~clk;
+    always @(posedge clk)
+        if (clear_all_request) clear_requests <= clear_requests + 1;
 
     uart_rx #(.CLK_HZ(27000000), .BAUD(3000000)) receiver (
         .clk(clk), .rx(serial_rx), .data(rx_data), .data_valid(rx_valid)
@@ -26,6 +30,7 @@ module callsign_protocol_sim;
 
     callsign_protocol #(.CLK_HZ(2000)) dut (
         .clk(clk), .rx_data(rx_data), .rx_valid(rx_valid),
+        .clear_all_request(clear_all_request),
         .callsign(callsign), .callsign_length(callsign_length),
         .callsign_colors(callsign_colors),
         .frequency(frequency), .frequency_length(frequency_length),
@@ -243,6 +248,23 @@ module callsign_protocol_sim;
         send_frame(128'h000102030405060708090A0B0C0D0E0F, 16, 8'h05, 0);
         if (callsign_colors !== 128'h000102030405060708090A0B0C0D0E0F)
             $fatal(1, "Colors for 16-character callsign were not accepted");
+
+        send_frame(128'h31000000000000000000000000000000, 1, 8'h02, 0);
+        send_frame(128'h41000000000000000000000000000000, 1, 8'h07, 0);
+        send_frame(0, 0, 8'h14, 1);
+        send_frame(128'h41000000000000000000000000000000, 1, 8'h14, 0);
+        if (clear_requests != 0 || callsign_length != 16 || frequency_length != 1 ||
+            alert_length != 1)
+            $fatal(1, "invalid CLEAR_ALL altered the display");
+        send_frame(0, 0, 8'h14, 0);
+        if (clear_requests != 1 || callsign_length != 0 || frequency_length != 0 ||
+            alert_length != 0 || callsign_colors !== {16{8'hff}} ||
+            frequency_color !== 24'h4080ff || alert_color !== 24'hff0000)
+            $fatal(1, "valid CLEAR_ALL did not restore the main display");
+        send_frame(0, 0, 8'h14, 0);
+        if (clear_requests != 2 || callsign_length != 0 || frequency_length != 0 ||
+            alert_length != 0)
+            $fatal(1, "repeated CLEAR_ALL changed the empty state");
 
         $display("PASS: callsign and frequency frames with CRC validation");
         $finish;

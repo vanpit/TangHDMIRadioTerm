@@ -5,7 +5,9 @@ module status_panel_banked_protocol #(
 ) (
     input wire clk, input wire reset,
     input wire [7:0] rx_data, input wire rx_valid,
+    input wire clear_request,
     input wire pixel_ack_toggle,
+    output reg clear_busy = 0,
     output reg config_toggle = 0,
     output reg visible = 0,
     output reg [4:0] object_count = 0,
@@ -48,6 +50,7 @@ module status_panel_banked_protocol #(
     reg best_valid = 0;
     reg [87:0] descriptor_a = 0;
     reg pending_visible = 0;
+    reg clear_published = 0;
     reg [2:0] ascii_state = 0;
     reg [7:0] ascii_left = 0;
     reg [TIMEOUT_BITS-1:0] timeout_count = 0;
@@ -233,6 +236,8 @@ module status_panel_banked_protocol #(
             post_state <= 0;
             pending_count <= 0;
             pending_visible <= 0;
+            clear_busy <= 0;
+            clear_published <= 0;
             reset_packet();
         end else begin
             ack_meta <= pixel_ack_toggle;
@@ -334,7 +339,8 @@ module status_panel_banked_protocol #(
                             cobs_remaining <= 0;
                             cobs_need_zero <= 0;
                             discard <= 0;
-                            capture <= config_toggle == ack_sync && post_state == 0;
+                            capture <= config_toggle == ack_sync && post_state == 0 &&
+                                       !clear_busy && !clear_request;
                             reset_packet();
                         end else if (rx_data == 8'ha5)
                             ascii_state <= 1;
@@ -408,6 +414,24 @@ module status_panel_banked_protocol #(
                         cobs_need_zero <= rx_data != 255;
                         cobs_remaining <= rx_data - 1'b1;
                     end
+                end
+            end
+            if (clear_request) begin
+                clear_busy <= 1;
+                clear_published <= 0;
+                post_state <= 0;
+                capture <= 0;
+                write_enable <= 0;
+                order_write_enable <= 0;
+            end else if (clear_busy) begin
+                if (!clear_published && config_toggle == ack_sync) begin
+                    visible <= 0;
+                    object_count <= 0;
+                    config_toggle <= ~config_toggle;
+                    clear_published <= 1;
+                end else if (clear_published && config_toggle == ack_sync) begin
+                    clear_busy <= 0;
+                    clear_published <= 0;
                 end
             end
         end

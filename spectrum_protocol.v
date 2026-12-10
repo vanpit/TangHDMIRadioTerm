@@ -6,6 +6,8 @@ module spectrum_protocol #(
     input wire clk,
     input wire [7:0] rx_data,
     input wire rx_valid,
+    input wire clear_request,
+    output reg clear_busy = 0,
     input wire packet_ack_toggle,
     input wire [0:0] read_bank,
     input wire config_ack_toggle,
@@ -90,6 +92,7 @@ module spectrum_protocol #(
     reg config_ack_sync = 0;
     reg config_pending = 0;
     reg config_inflight = 0;
+    reg clear_published = 0;
 
     reg spectrum_enable_work = 0;
     reg [15:0] range_low_work = 0;
@@ -295,7 +298,8 @@ module spectrum_protocol #(
         config_ack_sync <= config_ack_meta;
         if (config_inflight && config_ack_sync == config_toggle) begin
             config_inflight <= 0;
-        end else if (!config_inflight && config_pending && !ascii_apply_active) begin
+        end else if (!config_inflight && config_pending && !ascii_apply_active &&
+                     !clear_request) begin
             spectrum_enable <= spectrum_enable_work;
             range_low <= range_low_work;
             range_high <= range_high_work;
@@ -320,6 +324,8 @@ module spectrum_protocol #(
             config_toggle <= ~config_toggle;
             config_pending <= 0;
             config_inflight <= 1;
+            if (clear_busy)
+                clear_published <= 1;
         end
         if (rx_valid) begin
             rx_timeout_count <= 0;
@@ -533,6 +539,34 @@ module spectrum_protocol #(
                     end
                 end
             end
+        end
+        if (clear_request) begin
+            spectrum_enable_work <= 0;
+            range_low_work <= 0;
+            range_high_work <= 4000;
+            passband_enable_work <= 0;
+            passband_left_work <= 0;
+            passband_right_work <= 1023;
+            notch_enable_work <= 0;
+            notch_position_work <= 512;
+            notch_left_work <= 508;
+            notch_right_work <= 516;
+            contour_enable_work <= 0;
+            contour_position_work <= 512;
+            contour_width_work <= 64;
+            width_length_work <= 0;
+            shift_length_work <= 0;
+            notch_text_length_work <= 0;
+            contour_text_length_work <= 0;
+            ascii_apply_active <= 0;
+            config_pending <= 1;
+            fresh_frame <= 0;
+            clear_busy <= 1;
+            clear_published <= 0;
+        end else if (clear_busy && clear_published && !config_inflight &&
+                     !packet_pending) begin
+            clear_busy <= 0;
+            clear_published <= 0;
         end
     end
 

@@ -5,6 +5,7 @@ module status_panel_video_sim;
     reg clk = 0, pixel_clk = 0, reset = 1;
     reg [7:0] rx_data = 0;
     reg rx_valid = 0;
+    wire ascii_valid, clear_request, clear_busy;
     reg waterfall_toggle = 0;
     wire request, ack, visible, bank;
     wire [4:0] count, write_offset;
@@ -27,8 +28,16 @@ module status_panel_video_sim;
     always #5 clk = ~clk;
     always #7 pixel_clk = ~pixel_clk;
 
+    uart_ascii_gate gate (
+        .clk(clk), .rx_data(rx_data), .rx_valid(rx_valid), .ascii_valid(ascii_valid)
+    );
+    callsign_protocol commands (
+        .clk(clk), .rx_data(rx_data), .rx_valid(ascii_valid),
+        .clear_all_request(clear_request)
+    );
     status_panel_banked_protocol parser (
         .clk(clk), .reset(reset), .rx_data(rx_data), .rx_valid(rx_valid),
+        .clear_request(clear_request), .clear_busy(clear_busy),
         .pixel_ack_toggle(ack), .config_toggle(request), .visible(visible),
         .object_count(count), .write_enable(write_enable), .write_bank(write_bank),
         .write_object(write_object), .write_offset(write_offset), .write_data(write_data),
@@ -246,6 +255,28 @@ module status_panel_video_sim;
         wait (dut.y == 28 && dut.x == 0);
         if (checks_empty < 500)
             $fatal(1, "empty panel was not verified");
+        monitor_empty = 0;
+        send_frame("A", 24'h123456, 0);
+        wait (request != ack);
+        wait (request == ack);
+        wait (dut.y == 28 && dut.x == 0);
+        send_frame("B", 24'h654321, 0);
+        wait (request != ack);
+        if (dut.y >= 120) $fatal(1, "test missed active display");
+        send_byte(8'ha5); send_byte(1); send_byte(8'h14); send_byte(0);
+        send_byte(8'h68);
+        wait (clear_busy);
+        if (request == ack) $fatal(1, "clear did not encounter pending panel");
+        wait (!clear_busy);
+        if (dut.status_panel_visible_pixel || dut.status_panel_count_pixel != 0)
+            $fatal(1, "CLEAR_ALL did not clear the committed panel");
+        checks_empty = 0;
+        monitor_empty = 1;
+        wait (dut.y == 28 && dut.x == 0);
+        wait (dut.y == 28 && dut.x == 1);
+        if (checks_empty < 500 || dut.status_panel_visible_pixel ||
+            dut.status_panel_count_pixel != 0)
+            $fatal(1, "old panel reappeared after CLEAR_ALL");
         $display("PASS: UART panel, VBLANK bank switching, HDMI pipeline, audio and RF modes");
         $finish;
     end

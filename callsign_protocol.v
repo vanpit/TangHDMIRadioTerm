@@ -7,6 +7,7 @@ module callsign_protocol #(
     input wire [7:0] rx_data,
     input wire rx_valid,
     output reg identify_request = 1'b0,
+    output reg clear_all_request = 1'b0,
     output reg [127:0] callsign = {16{8'h20}},
     output reg [4:0] callsign_length = 0,
     output reg [127:0] callsign_colors = {16{8'hff}},
@@ -37,6 +38,7 @@ module callsign_protocol #(
     localparam [7:0] SET_ALERT = 8'h07;
     localparam [7:0] SET_ALERT_STYLE = 8'h08;
     localparam [7:0] CLEAR_ALERT = 8'h09;
+    localparam [7:0] CLEAR_ALL = 8'h14;
     localparam integer BLINK_CYCLES = CLK_HZ / 2;
     localparam integer BLINK_WIDTH = (BLINK_CYCLES > 1) ? $clog2(BLINK_CYCLES) : 1;
 
@@ -108,6 +110,7 @@ module callsign_protocol #(
 
     always @(posedge clk) begin
         identify_request <= 1'b0;
+        clear_all_request <= 1'b0;
         if (!alert_blink || alert_length == 0) begin
             blink_count <= 0;
             alert_phase <= 1'b1;
@@ -141,7 +144,7 @@ module callsign_protocol #(
                     payload_index <= 0;
                     if (rx_data == 0 &&
                         (command == CLEAR_ENTRY || command == GET_DEVICE_ID ||
-                         command == CLEAR_ALERT)) begin
+                         command == CLEAR_ALERT || command == CLEAR_ALL)) begin
                         payload_valid <= 1'b1;
                         state <= READ_CRC;
                     end else if (rx_data == 0 || rx_data > 16) begin
@@ -227,7 +230,9 @@ module callsign_protocol #(
                                 alert_phase <= 1'b1;
                                 config_update_toggle <= ~config_update_toggle;
                             end
-                            CLEAR_ENTRY: begin
+                            CLEAR_ENTRY, CLEAR_ALL: begin
+                                if (command == CLEAR_ALL)
+                                    clear_all_request <= 1'b1;
                                 callsign <= {16{8'h20}};
                                 callsign_length <= 0;
                                 callsign_colors <= {16{8'hff}};

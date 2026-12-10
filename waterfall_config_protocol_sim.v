@@ -3,6 +3,8 @@
 
 module waterfall_config_protocol_sim;
     reg clk = 0, reset = 1, rx_valid = 0, pixel_ack = 0, memory_ack = 0;
+    reg clear_request = 0;
+    wire clear_busy;
     reg [7:0] rx_data = 0;
     wire config_toggle, display_mode, range_valid;
     wire [3:0] overlay_flags;
@@ -17,6 +19,7 @@ module waterfall_config_protocol_sim;
     always #5 clk = ~clk;
     waterfall_config_protocol #(.CLK_HZ(1000)) dut (
         .clk(clk), .reset(reset), .rx_data(rx_data), .rx_valid(rx_valid),
+        .clear_request(clear_request), .clear_busy(clear_busy),
         .pixel_ack(pixel_ack), .memory_ack(memory_ack),
         .config_toggle(config_toggle), .display_mode(display_mode),
         .overlay_flags(overlay_flags), .overlay_intensity(overlay_intensity),
@@ -105,6 +108,30 @@ module waterfall_config_protocol_sim;
         send_byte(0); send_byte(8'ha5); send_byte(1); send_byte(8'h13);
         send_byte(0);
         if (clear_revision != 1) $fatal(1, "Binary payload changed config");
+        repeat (110) @(negedge clk);
+        payload[0] = 1;
+        send_command(8'h10, 1, 0);
+        wait(config_toggle != pixel_ack);
+        @(negedge clk); clear_request = 1;
+        @(negedge clk); clear_request = 0;
+        repeat (5) @(negedge clk);
+        if (!clear_busy || !display_mode || !range_valid)
+            $fatal(1, "clear changed an unacknowledged waterfall snapshot");
+        pixel_ack = config_toggle;
+        repeat (5) @(negedge clk);
+        if (!clear_busy || !display_mode)
+            $fatal(1, "clear did not wait for memory ACK");
+        memory_ack = config_toggle;
+        wait(config_toggle != pixel_ack);
+        if (display_mode || range_valid || overlay_flags ||
+            length0 || length1 || length2 || clear_revision != 2)
+            $fatal(1, "waterfall clear snapshot incorrect");
+        pixel_ack = config_toggle;
+        repeat (5) @(negedge clk);
+        if (!clear_busy) $fatal(1, "clear completed before memory ACK");
+        memory_ack = config_toggle;
+        repeat (10) @(negedge clk);
+        if (clear_busy) $fatal(1, "waterfall clear did not complete");
         $display("PASS: waterfall ASCII configuration, CRC and two-domain ACK");
         $finish;
     end

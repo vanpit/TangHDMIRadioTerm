@@ -23,6 +23,10 @@ module top #(
     wire [7:0] received_byte;
     wire received_valid;
     wire identify_request;
+    wire clear_all_request;
+    wire status_clear_busy, spectrum_clear_busy, waterfall_clear_busy;
+    reg clear_all_pending = 0;
+    reg clear_all_done_toggle = 0;
     wire [127:0] callsign;
     wire [4:0] callsign_length;
     wire [127:0] callsign_colors;
@@ -126,6 +130,7 @@ module top #(
         .rx_data(received_byte),
         .rx_valid(callsign_rx_valid),
         .identify_request(identify_request),
+        .clear_all_request(clear_all_request),
         .callsign(callsign),
         .callsign_length(callsign_length),
         .callsign_colors(callsign_colors),
@@ -141,6 +146,7 @@ module top #(
     status_panel_banked_protocol status_panel (
         .clk(clk), .reset(!locked),
         .rx_data(received_byte), .rx_valid(received_valid),
+        .clear_request(clear_all_request), .clear_busy(status_clear_busy),
         .pixel_ack_toggle(status_panel_ack_toggle),
         .config_toggle(status_panel_config_toggle),
         .visible(status_panel_visible), .object_count(status_panel_count),
@@ -168,6 +174,7 @@ module top #(
 
     waterfall_config_protocol waterfall_config (
         .clk(clk), .reset(!locked), .rx_data(received_byte), .rx_valid(received_valid),
+        .clear_request(clear_all_request), .clear_busy(waterfall_clear_busy),
         .pixel_ack(waterfall_config_ack), .memory_ack(waterfall_memory_ack_negedge),
         .config_toggle(waterfall_config_toggle), .display_mode(waterfall_mode),
         .overlay_flags(waterfall_flags), .overlay_intensity(waterfall_shade),
@@ -236,8 +243,24 @@ module top #(
         end
     end
 
+    always @(posedge clk) begin
+        if (!locked) begin
+            clear_all_pending <= 0;
+            clear_all_done_toggle <= 0;
+        end else if (clear_all_request) begin
+            clear_all_pending <= 1;
+        end else if (clear_all_pending && !status_clear_busy &&
+                     !spectrum_clear_busy && !waterfall_clear_busy &&
+                     !main_config_pending && !main_config_inflight &&
+                     main_config_update_seen == main_config_update_toggle) begin
+            clear_all_pending <= 0;
+            clear_all_done_toggle <= ~clear_all_done_toggle;
+        end
+    end
+
     spectrum_protocol spectrum (
         .clk(clk), .rx_data(received_byte), .rx_valid(received_valid),
+        .clear_request(clear_all_request), .clear_busy(spectrum_clear_busy),
         .packet_ack_toggle(spectrum_packet_ack_toggle),
         .read_bank(spectrum_read_bank),
         .config_ack_toggle(spectrum_config_ack_toggle),

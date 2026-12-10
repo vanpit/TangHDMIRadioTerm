@@ -43,9 +43,9 @@ $simulations = @(
     @{ Top = 'sdram_selftest_sim'; Files = @('sdram_selftest_sim.v', 'sdram_selftest.v') },
     @{ Top = 'edid_reader_sim'; Files = @('edid_reader_sim.v', 'edid_reader.v') },
     @{ Top = 'main_config_cdc_sim'; Files = @('main_config_cdc_sim.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'status_panel_line_renderer.v', 'status_panel_banked_protocol.v', 'status_panel_banked_memory.v', 'main_text_memory.v', 'spectrum_text_renderer.v', 'spectrum_text_memory.v', 'gowin_ram16_sim_model.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v') },
-    @{ Top = 'status_panel_banked_sim'; Files = @('status_panel_banked_sim.v', 'status_panel_banked_protocol.v', 'status_panel_banked_memory.v', 'gowin_ram16_sim_model.v') },
+    @{ Top = 'status_panel_banked_sim'; Files = @('status_panel_banked_sim.v', 'status_panel_banked_protocol.v', 'status_panel_banked_memory.v', 'gowin_ram16_sim_model.v', 'uart_ascii_gate.v', 'callsign_protocol.v') },
     @{ Top = 'status_panel_line_renderer_sim'; Files = @('status_panel_line_renderer_sim.v', 'status_panel_line_renderer.v', 'gowin_ram16_sim_model.v') },
-    @{ Top = 'status_panel_video_sim'; Files = @('status_panel_video_sim.v', 'video.v', 'video_timing.v', 'video_layout.v', 'waterfall_renderer.v', 'waterfall_pixel_fetch.v', 'text_renderer.v', 'status_panel_line_renderer.v', 'status_panel_banked_protocol.v', 'status_panel_banked_memory.v', 'main_text_memory.v', 'spectrum_text_renderer.v', 'spectrum_text_memory.v', 'gowin_ram16_sim_model.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v') }
+    @{ Top = 'status_panel_video_sim'; Files = @('status_panel_video_sim.v', 'video.v', 'video_timing.v', 'video_layout.v', 'waterfall_renderer.v', 'waterfall_pixel_fetch.v', 'text_renderer.v', 'status_panel_line_renderer.v', 'status_panel_banked_protocol.v', 'status_panel_banked_memory.v', 'main_text_memory.v', 'spectrum_text_renderer.v', 'spectrum_text_memory.v', 'gowin_ram16_sim_model.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v', 'uart_ascii_gate.v', 'callsign_protocol.v') }
 )
 foreach ($simulation in $simulations) {
     $output = "build\$($simulation.Top).vvp"

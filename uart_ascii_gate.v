@@ -46,7 +46,8 @@ module uart_ascii_gate #(
                 3: begin
                     remaining <= rx_data;
                     skip <= rx_data > 16 || (rx_data == 0 &&
-                        command != 8'h03 && command != 8'h04 && command != 8'h09);
+                        command != 8'h03 && command != 8'h04 && command != 8'h09 &&
+                        command != 8'h14);
                     state <= rx_data == 0 ? 5 : 4;
                 end
                 4: begin

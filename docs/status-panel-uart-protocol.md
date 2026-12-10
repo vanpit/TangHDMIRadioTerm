@@ -72,6 +72,11 @@ protocol. Producers must pace updates conservatively and, if delivery matters,
 periodically resend the latest full configuration. In particular, do not
 assume that every frame in a burst was displayed.
 
+The ASCII `CLEAR_ALL` command (`A5 01 14 00 68`) also clears the panel,
+including headings. It is retained during validation and while a previous
+bank switch awaits vertical blank. The clear is published after any outstanding
+bank acknowledgement; panel frames arriving until it completes are discarded.
+
 The registered layout clips the panel to the safe upper-left area, excluding
 the central or corner logo and text alerts. Clipped characters retain their
 original positions. See `tools/status_panel_test.py` for a frame producer and

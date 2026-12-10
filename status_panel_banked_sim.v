@@ -4,6 +4,9 @@ module status_panel_banked_sim;
     reg clk = 0, pixel_clk = 0, reset = 1, pixel_reset = 1;
     reg [7:0] rx_data = 0;
     reg rx_valid = 0, vblank = 0;
+    wire ascii_valid, clear_request, clear_busy;
+    reg active_visible = 0;
+    reg [4:0] active_count = 0;
     wire request, visible, write_enable, write_bank;
     wire [4:0] count, write_offset;
     wire [3:0] write_object;
@@ -24,8 +27,16 @@ module status_panel_banked_sim;
     always #5 clk = !clk;
     always #7 pixel_clk = !pixel_clk;
 
+    uart_ascii_gate #(.CLK_HZ(10000)) gate (
+        .clk(clk), .rx_data(rx_data), .rx_valid(rx_valid), .ascii_valid(ascii_valid)
+    );
+    callsign_protocol #(.CLK_HZ(10000)) commands (
+        .clk(clk), .rx_data(rx_data), .rx_valid(ascii_valid),
+        .clear_all_request(clear_request)
+    );
     status_panel_banked_protocol #(.CLK_HZ(10000)) parser (
         .clk(clk), .reset(reset), .rx_data(rx_data), .rx_valid(rx_valid),
+        .clear_request(clear_request), .clear_busy(clear_busy),
         .pixel_ack_toggle(ack), .config_toggle(request), .visible(visible),
         .object_count(count), .write_enable(write_enable), .write_bank(write_bank),
         .write_object(write_object), .write_offset(write_offset), .write_data(write_data),
@@ -50,12 +61,16 @@ module status_panel_banked_sim;
             request_sync <= 0;
             active_bank <= 0;
             ack <= 0;
+            active_visible <= 0;
+            active_count <= 0;
         end else begin
             request_meta <= request;
             request_sync <= request_meta;
             if (vblank && request_sync != ack) begin
                 active_bank <= request_sync;
                 ack <= request_sync;
+                active_visible <= visible;
+                active_count <= count;
             end
         end
     end
@@ -72,6 +87,29 @@ module status_panel_banked_sim;
             crc_byte = work;
         end
     endfunction
+
+    function [7:0] crc8_byte;
+        input [7:0] current, value;
+        reg [7:0] work;
+        integer k;
+        begin
+            work = current ^ value;
+            for (k = 0; k < 8; k = k + 1)
+                work = work[7] ? (work << 1) ^ 8'h07 : work << 1;
+            crc8_byte = work;
+        end
+    endfunction
+
+    task send_clear;
+        input bad_crc;
+        reg [7:0] sum;
+        begin
+            sum = crc8_byte(crc8_byte(crc8_byte(0, 1), 8'h14), 0);
+            send_byte(8'ha5); send_byte(1); send_byte(8'h14); send_byte(0);
+            send_byte(sum ^ bad_crc);
+            repeat (5) @(negedge clk);
+        end
+    endtask
 
     task send_byte;
         input [7:0] value;
@@ -265,6 +303,40 @@ module status_panel_banked_sim;
         commit();
         if (active_bank !== 1 || count !== 0)
             $fatal(1, "empty configuration did not remove objects");
+        prepare_frame(1); send_frame(0, 1); commit();
+        if (!active_visible || active_count != 1)
+            $fatal(1, "panel setup failed");
+        prepare_frame(1); raw[21] = "Z"; send_frame(0, 1);
+        if (request == ack) $fatal(1, "expected publication awaiting VBLANK");
+        send_clear(1);
+        if (clear_busy) $fatal(1, "bad CLEAR_ALL CRC accepted");
+        send_clear(0);
+        send_clear(0);
+        if (!clear_busy || request == ack)
+            $fatal(1, "clear not retained: busy=%b request=%b ack=%b gate=%d parser=%d",
+                   clear_busy, request, ack, gate.state, commands.state);
+        commit();
+        repeat (8) @(negedge clk);
+        if (!clear_busy || request == ack || visible || count != 0)
+            $fatal(1, "empty panel publication was not queued after old ACK");
+        commit();
+        repeat (8) @(negedge clk);
+        if (clear_busy || active_visible || active_count != 0)
+            $fatal(1, "clear did not complete at VBLANK");
+        commit();
+        if (active_visible || active_count != 0 || request != ack)
+            $fatal(1, "older publication restored the panel");
+
+        prepare_frame(16); send_frame(0, 0);
+        if (parser.post_state == 0) $fatal(1, "expected panel validation");
+        send_clear(0);
+        repeat (20) @(negedge clk);
+        if (!clear_busy || visible || count != 0)
+            $fatal(1, "clear during validation was lost");
+        commit();
+        repeat (8) @(negedge clk);
+        if (clear_busy || active_visible || active_count != 0)
+            $fatal(1, "clear during validation did not complete");
         $display("PASS: banked panel protocol, distributed RAM and VBLANK ownership");
         $finish;
     end
