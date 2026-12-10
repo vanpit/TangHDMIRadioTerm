@@ -18,7 +18,7 @@ module status_panel_line_renderer_sim;
     integer ox [0:15], oy [0:15], os [0:15], olen [0:15], oflag [0:15];
     reg [23:0] ocolor [0:15];
     integer scales [0:5];
-    integer i, j, s, scenario, yy, xx, temp, errors, checks;
+    integer i, j, s, scenario, yy, xx, temp, errors, checks, plus_checks;
     reg expected;
     reg [23:0] expected_color;
 
@@ -56,6 +56,11 @@ module status_panel_line_renderer_sim;
                     0, 3, 6: bits = 5'b11110;
                     1, 2, 4, 5: bits = 5'b10001;
                 endcase
+            end else if (ch == "+") begin
+                case (gy)
+                    1, 2, 4, 5: bits = 5'b00100;
+                    3: bits = 5'b11111;
+                endcase
             end
             glyph_model = gx < 5 ? bits[4-gx] : 0;
         end
@@ -89,6 +94,7 @@ module status_panel_line_renderer_sim;
             if (test_scenario == 6) begin
                 ox[0] = 0; ox[1] = 0; ox[2] = 12;
             end
+            if (test_scenario == 7) olen[0] = 1;
             for (i = 0; i < 16; i = i + 1) begin
                 desc_mem[i] = 0;
                 desc_mem[i][7:0] = i;
@@ -108,6 +114,10 @@ module status_panel_line_renderer_sim;
                         order_mem[i] = order_mem[j];
                         order_mem[j] = temp;
                     end
+            if (test_scenario == 7) begin
+                order_mem[0] = 0;
+                text_mem[0] = "+";
+            end
         end
     endtask
 
@@ -139,10 +149,10 @@ module status_panel_line_renderer_sim;
     initial begin
         scales[0] = 1; scales[1] = 2; scales[2] = 3;
         scales[3] = 4; scales[4] = 6; scales[5] = 8;
-        errors = 0; checks = 0;
-        for (scenario = 0; scenario < 7; scenario = scenario + 1) begin
+        errors = 0; checks = 0; plus_checks = 0;
+        for (scenario = 0; scenario < 8; scenario = scenario + 1) begin
             visible = scenario != 1;
-            panel_count = scenario == 5 ? 0 : 16;
+            panel_count = scenario == 5 ? 0 : (scenario == 7 ? 1 : 16);
             clip_left = scenario == 3 ? 25 : 0;
             clip_right = scenario == 3 ? 147 : 159;
             clip_top = scenario == 3 ? 22 : 0;
@@ -160,6 +170,9 @@ module status_panel_line_renderer_sim;
                         if (yy > 17 && xx >= 1 && xx <= 160) begin
                             model(xx-1, yy);
                             checks = checks + 1;
+                            if (scenario == 7 && xx-1 >= 20 && xx-1 < 25 &&
+                                yy >= 20 && yy < 27)
+                                plus_checks = plus_checks + 1;
                             if (pixel_on !== expected ||
                                 (expected && color !== expected_color)) begin
                                 if (errors < 12)
@@ -173,8 +186,9 @@ module status_panel_line_renderer_sim;
                 end
             end
         end
+        if (plus_checks != 35) $fatal(1, "plus coverage: checked %0d pixels, expected 35", plus_checks);
         if (errors) $fatal(1, "line renderer: %0d errors in %0d pixels", errors, checks);
-        $display("PASS: line renderer: %0d independently modeled pixels", checks);
+        $display("PASS: line renderer: %0d independently modeled pixels, including %0d plus pixels", checks, plus_checks);
         $finish;
     end
 endmodule
