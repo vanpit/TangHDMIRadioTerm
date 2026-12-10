@@ -3,6 +3,11 @@ import argparse
 import struct
 import time
 
+if __package__:
+    from .spectrum_test import ascii_frame
+else:
+    from spectrum_test import ascii_frame
+
 
 def crc16_ccitt_false(data):
     crc = 0xFFFF
@@ -135,6 +140,7 @@ def main():
 
     with serial.Serial(args.port, args.baud, bytesize=8, parity="N", stopbits=1,
                        timeout=1, write_timeout=1) as port:
+        send(port, ascii_frame(0x01, b"TEST"))
         sequence = 0
         if args.test == "A":
             send(port, status_panel_frame(config_a(), True, sequence))

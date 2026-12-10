@@ -76,3 +76,5 @@ The registered layout clips the panel to the safe upper-left area, excluding
 the central or corner logo and text alerts. Clipped characters retain their
 original positions. See `tools/status_panel_test.py` for a frame producer and
 the implementation report for validation and remaining timing limitations.
+The test script first sets the callsign to `TEST` in every mode, including
+panel clearing; this also resets the callsign character colors to white.
