@@ -18,7 +18,10 @@ module status_panel_line_renderer_sim;
     integer ox [0:15], oy [0:15], os [0:15], olen [0:15], oflag [0:15];
     reg [23:0] ocolor [0:15];
     integer scales [0:5];
+    integer boundary_y [0:7];
     integer i, j, s, scenario, yy, xx, temp, errors, checks, plus_checks;
+    reg [11:0] probe_y;
+    reg [87:0] probe_descriptor;
     reg expected;
     reg [23:0] expected_color;
 
@@ -187,6 +190,36 @@ module status_panel_line_renderer_sim;
             end
         end
         if (plus_checks != 35) $fatal(1, "plus coverage: checked %0d pixels, expected 35", plus_checks);
+        reset = 1;
+        clip_top = 0; clip_bottom = 4095;
+        boundary_y[0] = 0; boundary_y[1] = 1;
+        boundary_y[2] = 7; boundary_y[3] = 8;
+        boundary_y[4] = 55; boundary_y[5] = 4080;
+        boundary_y[6] = 4094; boundary_y[7] = 4095;
+        force dut.prepared_y = probe_y;
+        force dut.descriptor = probe_descriptor;
+        for (i = 0; i < 8; i = i + 1)
+            for (j = 0; j < 8; j = j + 1)
+                for (s = 0; s < 7; s = s + 1) begin
+                    probe_y = boundary_y[i];
+                    probe_descriptor = 0;
+                    probe_descriptor[39:24] = boundary_y[j];
+                    probe_descriptor[47:40] = s == 6 ? 255 : scales[s];
+                    probe_descriptor[72] = 1;
+                    probe_descriptor[87:80] = 1;
+                    #1;
+                    expected = boundary_y[i] < 4095 &&
+                               boundary_y[i] >= boundary_y[j] &&
+                               boundary_y[i] < boundary_y[j] +
+                                   7 * (s == 6 ? 255 : scales[s]);
+                    if (dut.object_on_line !== expected) begin
+                        $display("Line bounds mismatch y=%0d object_y=%0d scale=%0d",
+                                 boundary_y[i], boundary_y[j], probe_descriptor[47:40]);
+                        errors = errors + 1;
+                    end
+                end
+        release dut.prepared_y;
+        release dut.descriptor;
         if (errors) $fatal(1, "line renderer: %0d errors in %0d pixels", errors, checks);
         $display("PASS: line renderer: %0d independently modeled pixels, including %0d plus pixels", checks, plus_checks);
         $finish;

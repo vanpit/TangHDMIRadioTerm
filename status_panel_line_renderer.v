@@ -44,10 +44,11 @@ module status_panel_line_renderer(
     wire [7:0] object_scale = descriptor[47:40];
     wire [7:0] object_length = descriptor[87:80];
     wire [12:0] object_height = ({5'd0, object_scale} << 3) - {5'd0, object_scale};
+    wire [12:0] object_y_offset = {1'b0, prepared_y} - {1'b0, object_y};
     wire object_on_line = descriptor[72] && object_length != 0 &&
         prepared_y >= clip_top && prepared_y < clip_bottom &&
         prepared_y >= object_y &&
-        {1'b0, prepared_y} < {1'b0, object_y} + object_height;
+        object_y_offset < object_height;
     wire starting = next_valid && x == next_x;
 
     function [2:0] row_for_scale;
@@ -83,7 +84,7 @@ module status_panel_line_renderer(
     endfunction
 
     wire [63:0] line_write_data = {
-        object_x, row_for_scale(prepared_y - object_y, object_scale),
+        object_x, row_for_scale(object_y_offset[11:0], object_scale),
         object_scale, object_length[4:0],
         descriptor[55:48], descriptor[63:56], descriptor[71:64],
         text_data, prepared_slot
