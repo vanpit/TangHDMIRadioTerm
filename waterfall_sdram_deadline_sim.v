@@ -4,6 +4,7 @@ module waterfall_sdram_deadline_sim;
     reg clk = 0, reset = 1, frame_tick = 0, line_pending = 0, read_request = 0;
     wire initialized, ready, done, word_valid;
     wire [31:0] word_data;
+    wire [22:0] word_address;
     wire mem_valid, mem_write;
     wire [22:0] mem_address;
     wire [7:0] mem_write_data;
@@ -36,7 +37,8 @@ module waterfall_sdram_deadline_sim;
         .clk(clk), .clk_sdram(~clk), .reset(reset),
         .valid(mem_valid), .write(mem_write), .address(mem_address),
         .write_data(mem_write_data), .ready(ready), .done(done), .read_data(),
-        .read_word_valid(word_valid), .read_word(word_data), .initialized(initialized),
+        .read_word_valid(word_valid), .read_word(word_data),
+        .read_word_address(word_address), .initialized(initialized),
         .SDRAM_DQ(dq), .SDRAM_A(a), .SDRAM_BA(ba), .SDRAM_nCS(cs),
         .SDRAM_nWE(we), .SDRAM_nRAS(ras), .SDRAM_nCAS(cas),
         .SDRAM_CLK(sdram_clk), .SDRAM_CKE(cke), .SDRAM_DQM(dqm)
@@ -52,7 +54,8 @@ module waterfall_sdram_deadline_sim;
         .buffer_address(buffer_address), .buffer_data(buffer_data),
         .memory_valid(mem_valid), .memory_write(mem_write), .memory_address(mem_address),
         .memory_write_data(mem_write_data), .memory_ready(ready), .memory_done(done),
-        .read_word_valid(word_valid), .read_word(word_data)
+        .read_word_valid(word_valid), .read_word(word_data),
+        .read_word_address(word_address)
     );
     always @(posedge sdram_clk) begin
         if (read_delay != 0) begin

@@ -23,9 +23,11 @@ module waterfall_memory #(
     output wire memory_valid, output wire memory_write,
     output wire [22:0] memory_address, output wire [7:0] memory_write_data,
     input wire memory_ready, input wire memory_done,
-    input wire read_word_valid, input wire [31:0] read_word
+    input wire read_word_valid, input wire [31:0] read_word,
+    input wire [22:0] read_word_address
 );
     localparam integer BURSTS = LINE_SAMPLES / 32;
+    localparam integer LINE_WORDS = LINE_SAMPLES / 4;
     localparam [2:0] IDLE = 0, READ_REQ = 1, READ_WAIT = 2,
                      WRITE_PREFETCH = 3, WRITE_CAPTURE = 4,
                      WRITE_REQ = 5, WRITE_WAIT = 6, READ_FINISH = 7;
@@ -37,6 +39,8 @@ module waterfall_memory #(
     reg [7:0] write_value = 0;
     reg writing = 0, cancel_write = 0;
     reg pending_read = 0;
+    wire [20:0] read_word_offset =
+        read_word_address[22:2] - read_base[22:2];
     reg [SLOT_BITS-1:0] pending_row = 0;
     reg pending_bank = 0;
     reg history_start = 0, history_finished = 0;
@@ -165,10 +169,12 @@ module waterfall_memory #(
                     state <= READ_WAIT;
                 READ_WAIT: begin
                     if (read_word_valid) begin
-                        buffer_write <= 1;
-                        buffer_address <= word_index;
-                        buffer_data <= read_word;
-                        word_index <= word_index + 1'b1;
+                        if (read_word_offset < LINE_WORDS) begin
+                            buffer_write <= 1;
+                            buffer_address <= read_word_offset[8:0];
+                            buffer_data <= read_word;
+                            word_index <= word_index + 1'b1;
+                        end
                     end
                     if (memory_done) begin
                         if (burst_index == BURSTS - 1) begin
@@ -180,7 +186,7 @@ module waterfall_memory #(
                     end
                 end
                 READ_FINISH: begin
-                    read_has_data <= 1;
+                    read_has_data <= word_index == LINE_WORDS;
                     read_done <= 1;
                     state <= IDLE;
                 end

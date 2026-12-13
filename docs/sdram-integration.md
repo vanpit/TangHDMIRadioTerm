@@ -46,15 +46,22 @@ zakończeniu sekwencji kontrolera. Parametry żądania muszą pozostawać stabil
 do akceptacji. Reset anuluje operację; klient nie może oczekiwać po nim
 impulsu zakończenia.
 
+Wodospad używa `READ_BURST_8`: każde wyrównane żądanie odczytu zwraca do
+ośmiu kolejnych 32-bitowych słów. Manager próbuje DQ w domenie
+`memory_clk` i rejestruje dla każdego beatu równocześnie dane, `valid`
+oraz bajtowy adres słowa (`base + 4 * beat`); licznik ogranicza transfer
+do ośmiu beatów. Scheduler wyznacza adres zapisu do bufora linii z
+zarejestrowanego adresu słowa i zgłasza linię jako kompletną dopiero po
+otrzymaniu oczekiwanej liczby słów.
+
 Odświeżanie jest autonomiczne i ma pierwszeństwo przed nowym żądaniem:
 licznik zgłasza je co 200 cykli 27 MHz (około 7,41 µs), także w bezczynności;
 operacja już w toku może nieco opóźnić komendę. Kontroler inicjuje pamięć po
 200 µs, wykonuje precharge, dwa refresh i ustawienie trybu. Pojedyncze
-operacje są bajtowe, z auto-precharge; nie ma burstu ani równoległych
-żądań. Kolejne adresy można podawać jako osobne żądania, ale do wydajnego
-odczytu linii potrzebne będą bufor/FIFO i prawdziwy burst lub inna polityka
-otwartych wierszy. Obecnie autotest jest jedynym klientem; udostępnienie
-pamięci innym modułom wymaga arbitrażu i bezpiecznego CDC.
+zapisy są bajtowe, z auto-precharge. Żądania są wykonywane pojedynczo, bez
+nakładania operacji; odczyty burst korzystają z sekwencyjnego burstu SDRAM.
+Obecny klient wodospadu i jego bufor linii działają w domenie `memory_clk`;
+przekazanie pamięci do innych domen wymaga arbitrażu i bezpiecznego CDC.
 
 ## Zegary i wyświetlanie
 

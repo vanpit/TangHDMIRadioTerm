@@ -8,6 +8,7 @@ module sdram_burst_sim;
     wire ready, done, initialized, read_word_valid;
     wire [7:0] read_data;
     wire [31:0] read_word, dq;
+    wire [22:0] read_word_address;
     wire [10:0] a;
     wire [1:0] ba;
     wire cs, we, ras, cas, sdram_clk, cke;
@@ -20,6 +21,7 @@ module sdram_burst_sim;
     reg [7:0] column = 0;
     integer i, beat_count = 0, refreshes = 0;
     integer cycle_count = 0, deadline_start, transaction;
+    reg [22:0] expected_base = 0;
     reg mode_seen = 0;
     reg capture = 0;
     reg [31:0] captured [0:7];
@@ -34,6 +36,7 @@ module sdram_burst_sim;
         .valid(valid), .write(write), .address(address), .write_data(write_data),
         .ready(ready), .done(done), .read_data(read_data),
         .read_word_valid(read_word_valid), .read_word(read_word),
+        .read_word_address(read_word_address),
         .initialized(initialized), .SDRAM_DQ(dq), .SDRAM_A(a),
         .SDRAM_BA(ba), .SDRAM_nCS(cs), .SDRAM_nWE(we),
         .SDRAM_nRAS(ras), .SDRAM_nCAS(cas), .SDRAM_CLK(sdram_clk),
@@ -78,6 +81,9 @@ module sdram_burst_sim;
     always @(negedge clk) begin
         if (capture && read_word_valid) begin
             if (beat_count >= 8) $fatal(1, "Too many burst beats");
+            if (read_word_address !== expected_base + beat_count * 4)
+                $fatal(1, "Beat %0d address %h expected %h", beat_count,
+                       read_word_address, expected_base + beat_count * 4);
             captured[beat_count] = read_word;
             beat_count = beat_count + 1;
         end
@@ -112,6 +118,7 @@ module sdram_burst_sim;
             $fatal(1, "Single-byte write modified unexpected locations");
         capture = 1;
         beat_count = 0;
+        expected_base = 0;
         transact(0, 0, 0);
         capture = 0;
         if (beat_count != 8) $fatal(1, "Expected 8 beats, got %0d", beat_count);
@@ -120,6 +127,7 @@ module sdram_burst_sim;
                 $fatal(1, "Beat %0d: got %h expected %h", i, captured[i], memory[i]);
         capture = 1;
         beat_count = 0;
+        expected_base = 992;
         transact(0, 23'd992, 0);
         capture = 0;
         if (beat_count != 8) $fatal(1, "Expected 8 beats at row end");

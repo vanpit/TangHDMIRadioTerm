@@ -18,6 +18,7 @@ module waterfall_memory_sim;
     wire [7:0] memory_write_data;
     reg memory_busy = 0, memory_done = 0, read_word_valid = 0;
     reg [31:0] read_word = 0;
+    reg [22:0] read_word_address = 0;
     reg [7:0] memory [0:255];
     reg [31:0] buffer [0:15];
     reg request_write;
@@ -38,7 +39,8 @@ module waterfall_memory_sim;
         .memory_valid(memory_valid), .memory_write(memory_write),
         .memory_address(memory_address), .memory_write_data(memory_write_data),
         .memory_ready(!memory_busy), .memory_done(memory_done),
-        .read_word_valid(read_word_valid), .read_word(read_word)
+        .read_word_valid(read_word_valid), .read_word(read_word),
+        .read_word_address(read_word_address)
     );
 
     always @(posedge clk) begin
@@ -61,6 +63,7 @@ module waterfall_memory_sim;
                               memory[request_address + beat * 4 + 2],
                               memory[request_address + beat * 4 + 1],
                               memory[request_address + beat * 4]};
+                read_word_address <= request_address + beat * 4;
                 read_word_valid <= 1;
                 if (beat == 7) begin
                     memory_done <= 1;

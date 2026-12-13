@@ -352,6 +352,7 @@ module top #(
     wire memory_initialized, memory_ready, memory_done;
     wire memory_valid, memory_write, memory_word_valid;
     wire [22:0] memory_address;
+    wire [22:0] memory_word_address;
     wire [7:0] memory_write_data;
     wire [31:0] memory_read_word;
     sdram_manager #(.READ_BURST_8(1)) memory (
@@ -359,6 +360,7 @@ module top #(
         .valid(memory_valid), .write(memory_write), .address(memory_address),
         .write_data(memory_write_data), .ready(memory_ready), .done(memory_done),
         .read_data(), .read_word_valid(memory_word_valid), .read_word(memory_read_word),
+        .read_word_address(memory_word_address),
         .initialized(memory_initialized),
         .SDRAM_DQ(IO_sdram_dq), .SDRAM_A(O_sdram_addr), .SDRAM_BA(O_sdram_ba),
         .SDRAM_nCS(O_sdram_cs_n), .SDRAM_nWE(O_sdram_wen_n),
@@ -382,7 +384,8 @@ module top #(
         .memory_valid(memory_valid), .memory_write(memory_write),
         .memory_address(memory_address), .memory_write_data(memory_write_data),
         .memory_ready(memory_ready), .memory_done(memory_done),
-        .read_word_valid(memory_word_valid), .read_word(memory_read_word)
+        .read_word_valid(memory_word_valid), .read_word(memory_read_word),
+        .read_word_address(memory_word_address)
     );
     reg waterfall_online_meta = 0, waterfall_online = 0;
     always @(posedge pixel_clk) begin

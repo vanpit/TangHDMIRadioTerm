@@ -17,7 +17,8 @@ module waterfall_memory_bridge (
     output wire memory_valid, output wire memory_write,
     output wire [22:0] memory_address, output wire [7:0] memory_write_data,
     input wire memory_ready, input wire memory_done,
-    input wire read_word_valid, input wire [31:0] read_word
+    input wire read_word_valid, input wire [31:0] read_word,
+    input wire [22:0] read_word_address
 );
     reg cfg_meta = 0, cfg_sync = 0, cfg_seen = 0, cfg_valid = 0;
     reg frame_meta = 0, frame_sync = 0, frame_seen = 0;
@@ -46,7 +47,8 @@ module waterfall_memory_bridge (
         .memory_valid(memory_valid), .memory_write(memory_write),
         .memory_address(memory_address), .memory_write_data(memory_write_data),
         .memory_ready(memory_ready), .memory_done(memory_done),
-        .read_word_valid(read_word_valid), .read_word(read_word)
+        .read_word_valid(read_word_valid), .read_word(read_word),
+        .read_word_address(read_word_address)
     );
 
     always @(posedge clk) begin
