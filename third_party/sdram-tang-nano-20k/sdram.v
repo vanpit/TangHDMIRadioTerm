@@ -193,7 +193,11 @@ always @(posedge clk) begin
             SDRAM_DQM <= 4'b0;
             off <= addr_buf[1:0];
         end
-        {READ, T_RCD+CAS}: begin
+        // Burst sampling is advanced one clock based on the observed DQ sequence.
+        {READ, T_RCD+CAS-4'd1}: if (READ_BURST_8) begin
+            data_ready <= 1'b1;
+        end
+        {READ, T_RCD+CAS}: if (!READ_BURST_8) begin
             data_ready <= 1'b1;
         end
         {READ, T_RCD+CAS+4'd1}: if (!READ_BURST_8) begin
@@ -202,8 +206,10 @@ always @(posedge clk) begin
             busy <= 0;
             state <= IDLE;
         end
-        {READ, T_RCD+CAS+4'd8}: if (READ_BURST_8) begin
+        {READ, T_RCD+CAS+4'd7}: if (READ_BURST_8) begin
             data_ready <= 1'b0;
+        end
+        {READ, T_RCD+CAS+4'd8}: if (READ_BURST_8) begin
             dout_buf <= next_dout;
         end
         {READ, T_RCD+CAS+4'd8+T_RP}: if (READ_BURST_8) begin

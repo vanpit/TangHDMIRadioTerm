@@ -75,7 +75,8 @@ module waterfall_sdram_deadline_sim;
             3'b011: row <= a;
             3'b100: for (i = 0; i < 4; i = i + 1)
                 if (!dqm[i]) memory[{row[1:0], a[7:0]}][i*8 +: 8] <= dq[i*8 +: 8];
-            3'b101: begin column <= a[7:0]; read_delay <= 2; end
+            // Explicit earlier-DQ hypothesis; not an independent SDRAM model.
+            3'b101: begin column <= a[7:0]; read_delay <= 1; end
             default: ;
         endcase
     end

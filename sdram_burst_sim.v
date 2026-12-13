@@ -20,7 +20,8 @@ module sdram_burst_sim;
     reg [3:0] remaining = 0;
     reg [7:0] column = 0;
     integer i, beat_count = 0, refreshes = 0;
-    integer cycle_count = 0, deadline_start, transaction;
+    integer cycle_count = 0, deadline_start, transaction, read_command_cycle = 0;
+    reg legacy_model = 0;
     reg [22:0] expected_base = 0;
     reg mode_seen = 0;
     reg capture = 0;
@@ -62,7 +63,8 @@ module sdram_burst_sim;
         if (!cs && cke) begin
             case ({ras, cas, we})
                 3'b000: begin
-                    if (a[9] != 1 || a[2:0] != 3'b011)
+                    if (a[9] != 1 || a[6:4] != 3'b010 || a[3] != 0 ||
+                        a[2:0] != 3'b011)
                         $fatal(1, "Incorrect SDRAM burst mode %h", a);
                     mode_seen <= 1;
                 end
@@ -70,7 +72,8 @@ module sdram_burst_sim;
                     if (!dqm[i]) memory[a[7:0]][i*8 +: 8] <= dq[i*8 +: 8];
                 3'b101: begin
                     column <= a[7:0];
-                    read_delay <= 2;
+                    read_delay <= legacy_model ? 2 : 1;
+                    read_command_cycle = cycle_count;
                 end
                 3'b001: if (initialized) refreshes <= refreshes + 1;
                 default: ;
@@ -84,6 +87,9 @@ module sdram_burst_sim;
             if (read_word_address !== expected_base + beat_count * 4)
                 $fatal(1, "Beat %0d address %h expected %h", beat_count,
                        read_word_address, expected_base + beat_count * 4);
+            if (cycle_count - read_command_cycle != beat_count + 2)
+                $fatal(1, "Beat %0d at unexpected cycle %0d", beat_count,
+                       cycle_count - read_command_cycle);
             captured[beat_count] = read_word;
             beat_count = beat_count + 1;
         end
@@ -108,6 +114,7 @@ module sdram_burst_sim;
     endtask
 
     initial begin
+        legacy_model = $test$plusargs("legacy_model");
         for (i = 0; i < 256; i = i + 1) memory[i] = 32'h12340000 + i;
         repeat (5) @(negedge clk);
         reset = 0;
@@ -123,8 +130,9 @@ module sdram_burst_sim;
         capture = 0;
         if (beat_count != 8) $fatal(1, "Expected 8 beats, got %0d", beat_count);
         for (i = 0; i < 8; i = i + 1)
-            if (captured[i] !== memory[i])
-                $fatal(1, "Beat %0d: got %h expected %h", i, captured[i], memory[i]);
+            if (captured[i] !== (legacy_model ?
+                (i == 0 ? 32'bz : memory[i-1]) : memory[i]))
+                $fatal(1, "Beat %0d: got %h for legacy_model=%0d", i, captured[i], legacy_model);
         capture = 1;
         beat_count = 0;
         expected_base = 992;
@@ -132,7 +140,8 @@ module sdram_burst_sim;
         capture = 0;
         if (beat_count != 8) $fatal(1, "Expected 8 beats at row end");
         for (i = 0; i < 8; i = i + 1)
-            if (captured[i] !== memory[248+i])
+            if (captured[i] !== (legacy_model ?
+                (i == 0 ? 32'bz : memory[247+i]) : memory[248+i]))
                 $fatal(1, "Row-end beat %0d mismatch", i);
         deadline_start = cycle_count;
         for (transaction = 0; transaction < 36; transaction = transaction + 1) begin
@@ -145,7 +154,7 @@ module sdram_burst_sim;
                    cycle_count - deadline_start);
         repeat (250) @(negedge clk);
         if (refreshes < 2) $fatal(1, "Refresh stopped in burst mode");
-        $display("PASS: SDRAM burst reads, writes, refresh and 600-cycle line deadline");
+        $display("PASS: SDRAM burst timing, writes and refresh (legacy_model=%0d)", legacy_model);
         $finish;
     end
     initial begin #200000; $fatal(1, "Burst test timeout"); end

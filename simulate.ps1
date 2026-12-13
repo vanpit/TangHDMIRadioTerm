@@ -39,6 +39,7 @@ $simulations = @(
     @{ Top = 'top_sim'; Files = @('top_sim.v', 'top.v', 'sdram_manager.v', 'third_party\sdram-tang-nano-20k\sdram.v', 'waterfall_protocol.v', 'waterfall_config_protocol.v', 'waterfall_buffers.v', 'waterfall_history.v', 'waterfall_memory.v', 'waterfall_memory_bridge.v', 'waterfall_pixel_fetch.v', 'waterfall_renderer.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'status_panel_line_renderer.v', 'status_panel_banked_protocol.v', 'status_panel_banked_memory.v', 'main_text_memory.v', 'spectrum_text_renderer.v', 'spectrum_text_memory.v', 'spectrum_payload_memory.v', 'gowin_ram16_sim_model.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v', 'spectrum_buffer.v', 'spectrum_protocol.v', 'tmds.v', 'uart_rx.v', 'uart_ascii_gate.v', 'uart_tx.v', 'device_id_response.v', 'uart_activity_led.v', 'callsign_protocol.v') },
     @{ Top = 'sdram_manager_sim'; Files = @('sdram_manager_sim.v', 'sdram_manager.v', 'third_party\sdram-tang-nano-20k\sdram.v') },
     @{ Top = 'sdram_burst_sim'; Files = @('sdram_burst_sim.v', 'sdram_manager.v', 'third_party\sdram-tang-nano-20k\sdram.v') },
+    @{ Top = 'sdram_burst_sim'; Files = @('sdram_burst_sim.v', 'sdram_manager.v', 'third_party\sdram-tang-nano-20k\sdram.v'); Args = @('+legacy_model') },
     @{ Top = 'waterfall_history_sim'; Files = @('waterfall_history_sim.v', 'waterfall_history.v') },
     @{ Top = 'waterfall_protocol_sim'; Files = @('waterfall_protocol_sim.v', 'waterfall_protocol.v') },
     @{ Top = 'waterfall_config_protocol_sim'; Files = @('waterfall_config_protocol_sim.v', 'waterfall_config_protocol.v', 'spectrum_payload_memory.v', 'gowin_ram16_sim_model.v') },
@@ -63,7 +64,7 @@ foreach ($simulation in $simulations) {
     if ($files -contains 'waterfall_buffers.v') { $files += $GowinSdpbModel }
     & iverilog -g2012 -s $simulation.Top -o $output $files
     if ($LASTEXITCODE -ne 0) { throw "Icarus compilation failed: $($simulation.Top)" }
-    & vvp $output
+    & vvp $output $simulation.Args
     if ($LASTEXITCODE -ne 0) { throw "Simulation failed: $($simulation.Top)" }
 }
 & python -m unittest tools.test_status_panel_frame

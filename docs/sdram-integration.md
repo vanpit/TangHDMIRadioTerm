@@ -10,6 +10,22 @@ Poniższy opis i wyniki dotyczą historycznego buildu integracji z autotestem,
 nie bieżącego obrazu. Użytkownik potwierdził później przejście autotestu
 na fizycznym Tang Nano 20K; bieżący obraz nie był testowany sprzętowo.
 
+## Okno odczytu burst
+
+Pomiar CRC A/B i C/D wskazał przesunięcie danych odczytu o jedno słowo w
+każdym burście. W trybie `READ_BURST_8` okno `data_ready` przesunięto o
+jeden takt wcześniej (`T_RCD+CAS-1` do `T_RCD+CAS+7`); manager nadal
+rejestruje dane, adres i valid razem. CAS, pojedynczy odczyt, długość
+operacji, auto-precharge oraz zegary pozostają bez zmian. Poprawka wymaga
+potwierdzenia na fizycznym FPGA.
+
+Symulacje burstu, deadline i pełnego toru wodospadu zakładają pojawienie
+się DQ o takt wcześniej niż w poprzednim modelu. Jest to hipoteza zgodna z
+pomiarem, nie niezależny model pamięci ani dowód jej rzeczywistej latencji.
+Test burstu uruchomiony także z wcześniejszym modelem pokazuje, że nowe
+okno próbuje pierwszy beat przed pojawieniem się danych (`Z`), a następne
+beaty zawierają poprzednie słowo. Nie jest to dowód poprawności sprzętowej.
+
 ## Status i ograniczenia
 
 Integracja jest eksperymentalna. Bitstream `build\radio_callsign.fs` został
