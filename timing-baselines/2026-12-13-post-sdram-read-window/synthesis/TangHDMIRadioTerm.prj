@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE gowin-synthesis-project>
+<Project>
+    <Version>beta</Version>
+    <Device id="GW2AR-18C" package="QFN88" speed="8" partNumber="GW2AR-LV18QN88C8/I7"/>
+    <FileList>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\top.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\sdram_manager.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_protocol.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_config_protocol.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_buffers.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_history.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_memory.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_memory_bridge.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_pixel_fetch.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_renderer.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\third_party\sdram-tang-nano-20k\sdram.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video_timing.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video_layout.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\text_renderer.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\main_text_memory.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_text_renderer.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_text_memory.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_payload_memory.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\box_renderer.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_renderer.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_buffer.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_protocol.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\tmds.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_rx.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_ascii_gate.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_tx.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\device_id_response.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_activity_led.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\callsign_protocol.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_banked_protocol.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_banked_memory.v" type="verilog"/>
+        <File path="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_line_renderer.v" type="verilog"/>
+    </FileList>
+    <OptionList>
+        <Option type="disable_insert_pad" value="0"/>
+        <Option type="global_freq" value="100.000"/>
+        <Option type="looplimit" value="2000"/>
+        <Option type="output_file" value="C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\impl\gwsynthesis\TangHDMIRadioTerm.vg"/>
+        <Option type="print_all_synthesis_warning" value="0"/>
+        <Option type="ram_rw_check" value="0"/>
+        <Option type="vcc" value="1.0"/>
+        <Option type="verilog_language" value="verilog-2001"/>
+        <Option type="vhdl_language" value="vhdl-1993"/>
+    </OptionList>
+</Project>

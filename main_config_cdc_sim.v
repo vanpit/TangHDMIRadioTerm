@@ -90,6 +90,12 @@ module main_config_cdc_sim;
     endtask
 
     integer wait_count;
+    integer byte_index;
+    always @(posedge clk) begin
+        if (!reset && dut.main_text_copy_active && !dut.vblank)
+            $fatal(1, "Main text copy continued into active video");
+    end
+
     initial begin
         repeat (3) tick;
         reset = 0;
@@ -148,7 +154,56 @@ module main_config_cdc_sim;
             dut.frequency_length_pixel != 2)
             $fatal(1, "Transfer did not recover after pixel reset");
 
-        $display("PASS: main screen CDC toggle/ACK, snapshot and reset recovery");
+        @(negedge clk);
+        dut.timing.y = 0;
+        dut.timing.x = 0;
+        publish("CALLSIGN12345678", 16, 128'h0102030405060708090a0b0c0d0e0f10,
+                "FREQUENCY1234567", 16, 24'h123456,
+                "ALERT12345678901", 16, 24'habcdef);
+        repeat (8) tick;
+        if (!dut.main_config_pending_pixel || dut.main_config_age != 2)
+            $fatal(1, "Configuration was not pending during active video");
+        @(negedge clk);
+        dut.timing.y = 724;
+        dut.timing.x = 1302;
+        repeat (20) tick;
+        if (main_config_ack_toggle == main_config_toggle ||
+            dut.callsign_pixel[127 -: 8] != "C")
+            $fatal(1, "Late VBlank request was not deferred");
+
+        @(negedge clk);
+        dut.timing.y = 724;
+        dut.timing.x = 1301;
+        wait_count = 0;
+        while (main_config_ack_toggle != main_config_toggle && wait_count < 20) begin
+            tick;
+            wait_count = wait_count + 1;
+        end
+        if (main_config_ack_toggle != main_config_toggle || wait_count != 19)
+            $fatal(1, "Last safe VBlank request did not complete before active video");
+        if (dut.callsign_pixel !== callsign ||
+            dut.callsign_colors_pixel !== callsign_colors ||
+            dut.frequency_pixel !== frequency ||
+            dut.alert_pixel !== alert ||
+            dut.frequency_color_pixel !== frequency_color ||
+            dut.alert_color_pixel !== alert_color)
+            $fatal(1, "Main configuration snapshot was not atomic");
+        for (byte_index = 0; byte_index < 16; byte_index = byte_index + 1) begin
+            force dut.callsign_text_address = byte_index;
+            force dut.frequency_text_address = byte_index;
+            force dut.alert_text_address = byte_index;
+            #1;
+            if (dut.callsign_text_char !== callsign[127 - byte_index*8 -: 8] ||
+                dut.callsign_text_color !== callsign_colors[127 - byte_index*8 -: 8] ||
+                dut.frequency_text_char !== frequency[127 - byte_index*8 -: 8] ||
+                dut.alert_text_char !== alert[127 - byte_index*8 -: 8])
+                $fatal(1, "Main text snapshot copy mismatch at byte %0d", byte_index);
+        end
+        release dut.callsign_text_address;
+        release dut.frequency_text_address;
+        release dut.alert_text_address;
+
+        $display("PASS: main screen CDC, snapshot, VBlank boundary and reset recovery");
         $finish;
     end
 endmodule

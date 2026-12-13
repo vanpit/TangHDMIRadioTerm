@@ -238,7 +238,9 @@ znak na adres. `spectrum_text_renderer.v` wyprzedza adres o jeden znak na
 granicy komórki 12-pikselowej. Zarejestrowany odczyt zajmuje istniejący etap
 próbkowania znaku, więc nie dodaje cyklu do wyrównania `PIPELINE_DELAY`.
 Test piksel-po-pikselu porównuje współdzielony renderer z 13 rendererami
-referencyjnymi.
+referencyjnymi, a napisy RF z trzema niezależnymi rendererami. Adres RF
+jest wybierany równolegle do dekodowania wspólnych obszarów audio i RF;
+priorytet statusu oraz kolejność obszarów RF pozostają bez zmian.
 
 Parser A5 również używa jawnej, bankowanej pamięci `RAM16SDP4` dla bufora
 68-bajtowego. Po poprawnym CRC wykonuje sekwencyjne zastosowanie payloadu;
@@ -333,7 +335,9 @@ Aktywne teksty znajdują się w `main_text_memory.v`. Callsign i jego kolory,
 częstotliwość oraz alert używają osobnych adresowanych 16-bajtowych pól
 RAM16SDP4. Kopiowanie jest zakończone 16 taktami w vblank; ACK nie jest
 wysyłane przed zakończeniem wpisów i pozostaje identyczne dla obu wartości
-toggle.
+toggle. Warunek rozpoczęcia snapshotu jest rejestrowany, a na ostatniej linii
+vblank wymaga 19 pozostałych taktów na zatwierdzenie i pełną kopię. Późniejsze
+żądanie czeka na kolejny vblank; wymagana jest długość linii ponad 19 taktów.
 
 Build P&R po etapie 4C wygenerował `build/radio_callsign.fs`. Aktualny
 końcowy audyt zweryfikował odtworzenie tego buildu: Gowin raportuje

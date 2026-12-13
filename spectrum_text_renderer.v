@@ -161,6 +161,19 @@ module spectrum_text_renderer #(
     reg [3:0] text_source_area;
     reg [3:0] text_source_index;
     reg [5:0] text_address_value;
+    wire status_start = SDRAM_STATUS_ENABLE && status_row_valid &&
+        x == status_left - 1'b1;
+    wire rf_start0 = scale_row_valid && rf_length0 != 0 &&
+        x == rf_x0 - 1'b1;
+    wire rf_start1 = scale_row_valid && rf_length1 != 0 &&
+        x == rf_x1 - 1'b1;
+    wire rf_start2 = scale_row_valid && rf_length2 != 0 &&
+        x == rf_x2 - 1'b1;
+    wire rf_start = status_start || rf_start0 || rf_start1 || rf_start2;
+    wire [1:0] rf_start_bank = status_start || rf_start0 ? 2'd0 :
+        rf_start1 ? 2'd1 : rf_start2 ? 2'd2 : 2'd0;
+    wire [1:0] rf_area_bank = area == AREA_SCALE1 ? 2'd1 :
+        area == AREA_SCALE2 ? 2'd2 : 2'd0;
     wire prefetch_next_character = running && phase == 4'd1 &&
         col == 3'd5 && index < area_length - 1'b1;
     always @* begin
@@ -180,9 +193,8 @@ module spectrum_text_renderer #(
         endcase
     end
     assign text_address = text_address_value;
-    assign rf_address = text_source_area == AREA_SCALE1 ? {2'd1, text_source_index} :
-                        text_source_area == AREA_SCALE2 ? {2'd2, text_source_index} :
-                                                         {2'd0, text_source_index};
+    assign rf_address = rf_start ? {rf_start_bank, 4'd0} :
+        {rf_area_bank, prefetch_next_character ? index + 1'b1 : index};
 
     always @(posedge clk) begin
         if (reset) begin

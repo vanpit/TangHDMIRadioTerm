@@ -165,6 +165,7 @@ module video #(
     reg main_config_pending_pixel = 0;
     reg main_config_valid = 0;
     reg [1:0] main_config_age = 0;
+    reg main_config_capture_ready = 0;
     reg [127:0] callsign_pixel = {16{8'h20}};
     reg [4:0] callsign_length_pixel = 0;
     reg [127:0] callsign_colors_pixel = {16{8'hff}};
@@ -307,6 +308,7 @@ module video #(
             main_config_pending_pixel <= 0;
             main_config_valid <= 0;
             main_config_age <= 0;
+            main_config_capture_ready <= 0;
             main_text_copy_pending <= 0;
             main_text_copy_active <= 0;
             main_text_copy_index <= 0;
@@ -322,6 +324,12 @@ module video #(
         end else begin
             main_config_meta <= main_config_toggle;
             main_config_sync <= main_config_meta;
+            main_config_capture_ready <= main_config_pending_pixel &&
+                main_config_age == 2'd2 && main_config_sync == main_config_seen &&
+                !main_text_copy_pending &&
+                !main_text_copy_active && vblank && h_total > 12'd19 &&
+                ((y < v_total - 1'b1) ||
+                 x <= h_total - 12'd19);
             if (main_config_sync != main_config_seen) begin
                 main_config_seen <= main_config_sync;
                 main_config_pending_pixel <= 1;
@@ -329,7 +337,7 @@ module video #(
             end else if (main_config_pending_pixel) begin
                 if (main_config_age != 2'd2)
                     main_config_age <= main_config_age + 1'b1;
-                if (vblank && main_config_age == 2'd2) begin
+                if (main_config_capture_ready) begin
                     callsign_pixel <= callsign;
                     callsign_length_pixel <= callsign_length;
                     callsign_colors_pixel <= callsign_colors;

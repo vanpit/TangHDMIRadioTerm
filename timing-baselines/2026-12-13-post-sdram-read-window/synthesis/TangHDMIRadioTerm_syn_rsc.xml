@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Module name="top" Register="591" Lut="12" T_Register="7574(591)" T_Alu="1494(0)" T_Lut="8163(12)" T_Bsram="44(0)" T_Ssram="180(0)">
+ <SubModule name="receiver" Register="57" Lut="87" T_Register="57(57)" T_Lut="87(87)"/>
+ <SubModule name="activity_led" Register="32" Lut="59" T_Register="32(32)" T_Lut="59(59)"/>
+ <SubModule name="callsign_gate" Register="44" Alu="21" Lut="55" T_Register="44(44)" T_Alu="21(21)" T_Lut="55(55)"/>
+ <SubModule name="protocol" Register="773" Alu="8" Lut="796" T_Register="773(773)" T_Alu="8(8)" T_Lut="796(796)"/>
+ <SubModule name="status_panel" Register="319" Alu="208" Lut="748" T_Register="319(319)" T_Alu="208(208)" T_Lut="748(748)"/>
+ <SubModule name="status_panel_memory" Register="118" Lut="325" Ssram="100" T_Register="118(118)" T_Lut="325(325)" T_Ssram="100(100)"/>
+ <SubModule name="waterfall_config" Register="1198" Alu="44" Lut="235" T_Register="1198(1198)" T_Alu="44(44)" T_Lut="266(235)" T_Ssram="10(0)">
+  <SubModule name="payload" Lut="31" Ssram="10" T_Lut="31(31)" T_Ssram="10(10)"/>
+ </SubModule>
+ <SubModule name="waterfall_receiver" Register="229" Alu="45" Lut="349" T_Register="229(229)" T_Alu="45(45)" T_Lut="349(349)"/>
+ <SubModule name="waterfall_staging" Bsram="1" T_Bsram="1(1)"/>
+ <SubModule name="waterfall_lines" Register="2" Bsram="2" T_Register="2(2)" T_Bsram="2(2)"/>
+ <SubModule name="spectrum" Register="1453" Alu="69" Lut="623" T_Register="1453(1453)" T_Alu="69(69)" T_Lut="654(623)" T_Ssram="10(0)">
+  <SubModule name="payload_memory" Lut="31" Ssram="10" T_Lut="31(31)" T_Ssram="10(10)"/>
+ </SubModule>
+ <SubModule name="spectrum_bram" Bsram="1" T_Bsram="1(1)"/>
+ <SubModule name="id_response" Register="6" Alu="4" Lut="17" T_Register="52(6)" T_Alu="4(4)" T_Lut="96(17)">
+  <SubModule name="transmitter" Register="46" Lut="79" T_Register="46(46)" T_Lut="79(79)"/>
+ </SubModule>
+ <SubModule name="memory" Register="93" Alu="33" Lut="28" T_Register="165(93)" T_Alu="47(33)" T_Lut="96(28)">
+  <SubModule name="controller" Register="72" Alu="14" Lut="68" T_Register="72(72)" T_Alu="14(14)" T_Lut="68(68)"/>
+ </SubModule>
+ <SubModule name="waterfall_memory_path" Register="75" Alu="48" Lut="18" T_Register="238(75)" T_Alu="160(48)" T_Lut="196(18)">
+  <SubModule name="scheduler" Register="131" Alu="112" Lut="138" T_Register="163(131)" T_Alu="112(112)" T_Lut="178(138)">
+   <SubModule name="history" Register="32" Lut="40" T_Register="32(32)" T_Lut="40(40)"/>
+  </SubModule>
+ </SubModule>
+ <SubModule name="picture" Register="961" Alu="10" Lut="1276" Bsram="2" Ssram="7" T_Register="2216(961)" T_Alu="828(10)" T_Lut="4192(1276)" T_Bsram="40(2)" T_Ssram="60(7)">
+  <SubModule name="timing" Register="24" Lut="70" T_Register="24(24)" T_Lut="70(70)"/>
+  <SubModule name="spectrum_text_store" Register="8" Lut="20" Ssram="8" T_Register="8(8)" T_Lut="20(20)" T_Ssram="8(8)"/>
+  <SubModule name="main_text_store" Ssram="8" T_Ssram="8(8)"/>
+  <SubModule name="layout" Register="296" Alu="159" Lut="207" T_Register="296(296)" T_Alu="159(159)" T_Lut="207(207)"/>
+  <SubModule name="callsign_text" Register="44" Alu="25" Lut="224" Ssram="7" T_Register="44(44)" T_Alu="25(25)" T_Lut="224(224)" T_Ssram="7(7)"/>
+  <SubModule name="frequency_text" Register="31" Alu="20" Lut="272" T_Register="31(31)" T_Alu="20(20)" T_Lut="272(272)"/>
+  <SubModule name="alert_text" Register="32" Alu="33" Lut="288" T_Register="32(32)" T_Alu="33(33)" T_Lut="288(288)"/>
+  <SubModule name="waterfall.rf_text_store" Register="8" Lut="20" Ssram="8" T_Register="8(8)" T_Lut="20(20)" T_Ssram="8(8)"/>
+  <SubModule name="waterfall.overlay_layout" Register="170" Alu="181" Lut="195" T_Register="170(170)" T_Alu="181(181)" T_Lut="195(195)"/>
+  <SubModule name="waterfall.scale_layout" Register="18" Alu="10" Lut="18" T_Register="18(18)" T_Alu="10(10)" T_Lut="18(18)"/>
+  <SubModule name="waterfall.fetch" Register="25" Lut="44" T_Register="25(25)" T_Lut="44(44)"/>
+  <SubModule name="waterfall.renderer" Register="74" Alu="114" Lut="176" T_Register="74(74)" T_Alu="114(114)" T_Lut="176(176)"/>
+  <SubModule name="spectrum_text" Register="49" Alu="11" Lut="522" T_Register="49(49)" T_Alu="11(11)" T_Lut="522(522)"/>
+  <SubModule name="box" Register="37" Alu="22" Lut="96" T_Register="37(37)" T_Alu="22(22)" T_Lut="96(96)"/>
+  <SubModule name="logo" Register="157" Alu="83" Lut="209" Bsram="38" Ssram="3" T_Register="157(157)" T_Alu="83(83)" T_Lut="209(209)" T_Bsram="38(38)" T_Ssram="3(3)"/>
+  <SubModule name="status_panel" Register="221" Alu="85" Lut="395" Ssram="16" T_Register="221(221)" T_Alu="85(85)" T_Lut="395(395)" T_Ssram="16(16)"/>
+  <SubModule name="spectrum" Register="61" Alu="75" Lut="160" Ssram="3" T_Register="61(61)" T_Alu="75(75)" T_Lut="160(160)" T_Ssram="3(3)"/>
+ </SubModule>
+ <SubModule name="blue" Register="31" Alu="20" Lut="82" T_Register="31(31)" T_Alu="20(20)" T_Lut="82(82)"/>
+ <SubModule name="green" Register="28" Alu="20" Lut="75" T_Register="28(28)" T_Alu="20(20)" T_Lut="75(75)"/>
+ <SubModule name="red" Register="28" Alu="20" Lut="75" T_Register="28(28)" T_Alu="20(20)" T_Lut="75(75)"/>
+</Module>

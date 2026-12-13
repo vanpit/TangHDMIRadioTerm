@@ -1,0 +1,115 @@
+GowinSynthesis start
+Running parser ...
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\top.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\sdram_manager.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_protocol.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_config_protocol.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_buffers.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_history.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_memory.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_memory_bridge.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_pixel_fetch.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_renderer.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\third_party\sdram-tang-nano-20k\sdram.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video_timing.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video_layout.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\text_renderer.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\main_text_memory.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_text_renderer.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_text_memory.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_payload_memory.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\box_renderer.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v'
+Analyzing included file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_size.vh'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v":28)
+Back to file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v":28)
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_renderer.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_buffer.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_protocol.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\tmds.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_rx.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_ascii_gate.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_tx.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\device_id_response.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_activity_led.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\callsign_protocol.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_banked_protocol.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_banked_memory.v'
+Analyzing Verilog file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_line_renderer.v'
+Analyzing included file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_font.vh'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_line_renderer.v":107)
+Back to file 'C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_line_renderer.v'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_line_renderer.v":107)
+WARN  (EX3073) : Port 'packet_pending' remains unconnected for this instance("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\top.v":286)
+WARN  (EX3073) : Port 'CLKOUTP' remains unconnected for this instance("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\top.v":322)
+WARN  (EX3073) : Port 'CLKOUTD' remains unconnected for this instance("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\top.v":336)
+Compiling module 'top'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\top.v":3)
+Compiling module 'uart_rx(BAUD=3000000)'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_rx.v":3)
+Compiling module 'uart_activity_led'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_activity_led.v":3)
+Compiling module 'uart_ascii_gate'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_ascii_gate.v":5)
+Compiling module 'callsign_protocol'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\callsign_protocol.v":3)
+Compiling module 'status_panel_banked_protocol'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_banked_protocol.v":3)
+Compiling module 'status_panel_banked_memory'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_banked_memory.v":3)
+Compiling module 'waterfall_config_protocol'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_config_protocol.v":5)
+Compiling module 'spectrum_payload_memory'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_payload_memory.v":3)
+Compiling module 'waterfall_protocol'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_protocol.v":5)
+WARN  (EX3791) : Expression size 32 truncated to fit in target size 11("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_protocol.v":101)
+Compiling module 'waterfall_staging_buffer'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_buffers.v":3)
+Extracting RAM for identifier 'memory'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_buffers.v":9)
+Compiling module 'waterfall_line_buffer'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_buffers.v":17)
+Compiling module 'spectrum_protocol'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_protocol.v":3)
+Compiling module 'spectrum_buffer'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_buffer.v":5)
+Extracting RAM for identifier 'memory'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_buffer.v":18)
+Compiling module 'device_id_response(BAUD=3000000)'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\device_id_response.v":3)
+Compiling module 'uart_tx(BAUD=3000000)'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\uart_tx.v":3)
+Compiling module 'sdram_manager(READ_BURST_8=1)'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\sdram_manager.v":7)
+Compiling module 'sdram(FREQ=27000000,READ_BURST_8=1)'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\third_party\sdram-tang-nano-20k\sdram.v":28)
+WARN  (EX3791) : Expression size 16 truncated to fit in target size 15("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\third_party\sdram-tang-nano-20k\sdram.v":279)
+Compiling module 'waterfall_memory_bridge'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_memory_bridge.v":4)
+Compiling module 'waterfall_memory'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_memory.v":4)
+WARN  (EX3791) : Expression size 32 truncated to fit in target size 8("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_memory.v":49)
+Compiling module 'waterfall_history'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_history.v":5)
+WARN  (EX3791) : Expression size 8 truncated to fit in target size 7("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_history.v":41)
+WARN  (EX3073) : Port 'contour_x' remains unconnected for this instance("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video.v":523)
+Compiling module 'video(WATERFALL_ENABLE=1)'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video.v":11)
+Compiling module 'video_timing'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video_timing.v":5)
+Compiling module 'spectrum_text_memory'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_text_memory.v":3)
+Compiling module 'main_text_memory'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\main_text_memory.v":3)
+Compiling module 'video_layout'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video_layout.v":8)
+Compiling module 'text_renderer'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\text_renderer.v":12)
+Compiling module 'text_renderer(UNIT_SHIFT_HI=3,UNIT_SHIFT_LO=2,FREQ_GLYPHS=1)'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\text_renderer.v":12)
+Compiling module 'waterfall_overlay_layout'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video_layout.v":371)
+Compiling module 'waterfall_scale_layout'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\video_layout.v":343)
+Compiling module 'waterfall_pixel_fetch'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_pixel_fetch.v":4)
+Compiling module 'waterfall_renderer'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\waterfall_renderer.v":3)
+Compiling module 'spectrum_text_renderer(RF_ENABLE=1)'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_text_renderer.v":3)
+Compiling module 'box_renderer'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\box_renderer.v":8)
+Compiling module 'logo_renderer'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v":11)
+Extracting RAM for identifier 'line_pixels'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v":29)
+Extracting RAM for identifier 'palette'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v":30)
+Extracting RAM for identifier 'main_rom'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v":47)
+Extracting RAM for identifier 'tail0'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v":48)
+Extracting RAM for identifier 'tail1'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v":49)
+Extracting RAM for identifier 'tail2'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v":50)
+Extracting RAM for identifier 'tail3'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\logo_renderer.v":51)
+Compiling module 'status_panel_line_renderer'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\status_panel_line_renderer.v":3)
+Compiling module 'spectrum_renderer'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\spectrum_renderer.v":3)
+Compiling module 'tmds'("C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\tmds.v":3)
+NOTE  (EX0101) : Current top module is "top"
+[5%] Running netlist conversion ...
+Running device independent optimization ...
+[10%] Optimizing Phase 0 completed
+[15%] Optimizing Phase 1 completed
+[25%] Optimizing Phase 2 completed
+Running inference ...
+[30%] Inferring Phase 0 completed
+[40%] Inferring Phase 1 completed
+[50%] Inferring Phase 2 completed
+[55%] Inferring Phase 3 completed
+Running technical mapping ...
+[60%] Tech-Mapping Phase 0 completed
+[65%] Tech-Mapping Phase 1 completed
+[75%] Tech-Mapping Phase 2 completed
+[80%] Tech-Mapping Phase 3 completed
+[90%] Tech-Mapping Phase 4 completed
+[95%] Generate netlist file "C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\impl\gwsynthesis\TangHDMIRadioTerm.vg" completed
+[100%] Generate report file "C:\Users\piotr\Documents\VSCodeWorkspace\TangHDMIRadioTerm\impl\gwsynthesis\TangHDMIRadioTerm_syn.rpt.html" completed
+GowinSynthesis finish

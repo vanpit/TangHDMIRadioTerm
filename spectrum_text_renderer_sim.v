@@ -25,6 +25,14 @@ module spectrum_text_renderer_sim;
     reg [1:0] status = 0;
     reg [127:0] status_text = 0;
     wire status_on, status_reference_on;
+    reg [4:0] rf_length0 = 0, rf_length1 = 0, rf_length2 = 0;
+    reg [127:0] rf_text0 = "1234567890ABCDEF";
+    reg [127:0] rf_text1 = "FREQ 7.123456MHz";
+    reg [127:0] rf_text2 = "9876543210ZYXWVU";
+    reg [7:0] rf_char = 8'h20;
+    wire [5:0] rf_address;
+    wire rf_pixel_on;
+    wire [2:0] rf_reference_on;
     integer length_index;
     integer row_index;
 
@@ -36,6 +44,11 @@ module spectrum_text_renderer_sim;
             2'd2: text_char <= notch_text[127 - (text_address[3:0] * 8) -: 8];
             2'd3: text_char <= contour_text[127 - (text_address[3:0] * 8) -: 8];
             default: text_char <= 8'h20;
+        endcase
+        case (rf_address[5:4])
+            2'd0: rf_char <= rf_text0[127 - (rf_address[3:0] * 8) -: 8];
+            2'd1: rf_char <= rf_text1[127 - (rf_address[3:0] * 8) -: 8];
+            default: rf_char <= rf_text2[127 - (rf_address[3:0] * 8) -: 8];
         endcase
     end
 
@@ -68,6 +81,37 @@ module spectrum_text_renderer_sim;
         .width_length(5'd0), .shift_length(5'd0), .notch_length(5'd0),
         .contour_length(5'd0), .text_char(8'h20), .text_address(),
         .pixel_on(), .value_pixel_on(), .status_pixel_on(status_on)
+    );
+    spectrum_text_renderer #(.RF_ENABLE(1)) rf_dut (
+        .clk(clk), .reset(reset), .x(x), .line_start(line_start), .y(y),
+        .scale_top(12'd656), .filter_top(12'd684),
+        .rf_mode(1'b1),
+        .rf_x0(12'd64), .rf_x1(12'd352), .rf_x2(12'd640),
+        .rf_length0(rf_length0), .rf_length1(rf_length1),
+        .rf_length2(rf_length2), .rf_char(rf_char), .rf_address(rf_address),
+        .text_char(8'h20), .text_address(),
+        .pixel_on(rf_pixel_on), .value_pixel_on(), .status_pixel_on()
+    );
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    ref_rf0 (
+        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
+        .scale16(1'b0), .left(12'd64), .top(12'd656), .height(12'd14),
+        .length(rf_length0), .text(rf_text0), .colors({16{8'hff}}),
+        .pixel_on(rf_reference_on[0]), .color()
+    );
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    ref_rf1 (
+        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
+        .scale16(1'b0), .left(12'd352), .top(12'd656), .height(12'd14),
+        .length(rf_length1), .text(rf_text1), .colors({16{8'hff}}),
+        .pixel_on(rf_reference_on[1]), .color()
+    );
+    text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
+    ref_rf2 (
+        .clk(clk), .reset(reset), .x_next(x_next), .line_start(line_start), .y(y),
+        .scale16(1'b0), .left(12'd640), .top(12'd656), .height(12'd14),
+        .length(rf_length2), .text(rf_text2), .colors({16{8'hff}}),
+        .pixel_on(rf_reference_on[2]), .color()
     );
     text_renderer_reference #(.UNIT_SHIFT_HI(2), .UNIT_SHIFT_LO(1), .FREQ_GLYPHS(1))
     ref_status (
@@ -194,6 +238,9 @@ module spectrum_text_renderer_sim;
                 if (status_on !== status_reference_on)
                     $fatal(1, "SDRAM status mismatch at (%0d,%0d), state %0d",
                            pixel, scan_y, status);
+                if (rf_pixel_on !== (|rf_reference_on))
+                    $fatal(1, "RF text mismatch at (%0d,%0d), lengths %0d/%0d/%0d",
+                           pixel, scan_y, rf_length0, rf_length1, rf_length2);
                 @(negedge clk);
                 line_start = 0;
                 x = pixel + 1;
@@ -217,6 +264,9 @@ module spectrum_text_renderer_sim;
             shift_length = length_index;
             notch_length = length_index;
             contour_length = length_index;
+            rf_length0 = length_index;
+            rf_length1 = length_index;
+            rf_length2 = length_index;
             scan_line(12'd656 + (length_index % 14));
             scan_line(12'd684 + ((length_index + 5) % 14));
         end
@@ -254,7 +304,7 @@ module spectrum_text_renderer_sim;
             for (row_index = 3; row_index <= 18; row_index = row_index + 1)
                 scan_line(row_index);
         end
-        $display("PASS: shared spectrum and SDRAM status text match reference renderers");
+        $display("PASS: RF, audio spectrum and SDRAM status text match reference renderers");
         $finish;
     end
 endmodule
