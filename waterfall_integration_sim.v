@@ -176,8 +176,9 @@ module waterfall_integration_sim;
         @(negedge clk); forced_x = 1;
         if (!dut.picture.waterfall.display_valid)
             $fatal(1, "Prefetched line was not displayed");
-        if (dut.waterfall_lines.memory[0] !== 32'h03020100)
-            $fatal(1, "Incorrect prefetched data %h", dut.waterfall_lines.memory[0]);
+        if (dut.waterfall_buffer_data !== 32'h7f7e7d7c ||
+            dut.waterfall_buffer_address !== 287)
+            $fatal(1, "Incorrect last prefetched word");
         @(negedge clk); forced_x = 63;
         repeat (20) @(negedge clk);
         if (dut.rgb !== 24'h000010)

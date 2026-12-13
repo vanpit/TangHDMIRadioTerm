@@ -1,3 +1,4 @@
+param([string]$GowinIde = 'C:\Gowin\Gowin_V1.9.11.03_Education_x64')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 foreach ($tool in @('iverilog', 'vvp')) {
@@ -9,7 +10,16 @@ $IverilogCommand = Get-Command 'iverilog.exe' -ErrorAction Stop
 $IverilogBin = Split-Path -Parent $IverilogCommand.Source
 $IverilogLib = Join-Path (Split-Path -Parent $IverilogBin) 'lib'
 $env:PATH = "$IverilogBin;$IverilogLib;$env:PATH"
+$GowinSimLib = Join-Path $GowinIde 'IDE\simlib\gw2a\prim_sim.v'
+if (-not (Test-Path -LiteralPath $GowinSimLib)) {
+    throw "Missing official Gowin simulation library: $GowinSimLib"
+}
 New-Item -ItemType Directory -Force build | Out-Null
+$GowinSdpbModel = 'build\gowin_sdpb_sim.v'
+$GowinText = [System.IO.File]::ReadAllText($GowinSimLib)
+$SdpbMatch = [regex]::Match($GowinText, '(?ms)^module SDPB\s*\(.*?^endmodule // SDPB[^\r\n]*')
+if (-not $SdpbMatch.Success) { throw 'Official Gowin SDPB module not found' }
+[System.IO.File]::WriteAllText((Join-Path $PSScriptRoot $GowinSdpbModel), $SdpbMatch.Value)
 & python .\prepare_logo_rom.py
 if ($LASTEXITCODE -ne 0) { throw 'Logo ROM preparation failed' }
 
@@ -37,7 +47,7 @@ $simulations = @(
     @{ Top = 'waterfall_renderer_sim'; Files = @('waterfall_renderer_sim.v', 'waterfall_renderer.v') },
     @{ Top = 'waterfall_overlay_layout_sim'; Files = @('waterfall_overlay_layout_sim.v', 'video_layout.v') },
     @{ Top = 'waterfall_pixel_fetch_sim'; Files = @('waterfall_pixel_fetch_sim.v', 'waterfall_pixel_fetch.v') },
-    @{ Top = 'waterfall_video_sim'; Files = @('waterfall_video_sim.v', 'video.v', 'video_timing.v', 'video_layout.v', 'waterfall_renderer.v', 'waterfall_pixel_fetch.v', 'text_renderer.v', 'status_panel_line_renderer.v', 'status_panel_banked_protocol.v', 'status_panel_banked_memory.v', 'main_text_memory.v', 'spectrum_text_renderer.v', 'spectrum_text_memory.v', 'gowin_ram16_sim_model.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v') },
+    @{ Top = 'waterfall_video_sim'; Files = @('waterfall_video_sim.v', 'waterfall_buffers.v', 'video.v', 'video_timing.v', 'video_layout.v', 'waterfall_renderer.v', 'waterfall_pixel_fetch.v', 'text_renderer.v', 'status_panel_line_renderer.v', 'status_panel_banked_protocol.v', 'status_panel_banked_memory.v', 'main_text_memory.v', 'spectrum_text_renderer.v', 'spectrum_text_memory.v', 'gowin_ram16_sim_model.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v') },
     @{ Top = 'waterfall_sdram_deadline_sim'; Files = @('waterfall_sdram_deadline_sim.v', 'waterfall_memory.v', 'waterfall_history.v', 'sdram_manager.v', 'third_party\sdram-tang-nano-20k\sdram.v') },
     @{ Top = 'waterfall_integration_sim'; Files = @('waterfall_integration_sim.v', 'top_sim.v', 'top.v', 'sdram_manager.v', 'third_party\sdram-tang-nano-20k\sdram.v', 'waterfall_protocol.v', 'waterfall_config_protocol.v', 'waterfall_buffers.v', 'waterfall_history.v', 'waterfall_memory.v', 'waterfall_memory_bridge.v', 'waterfall_pixel_fetch.v', 'waterfall_renderer.v', 'video.v', 'video_timing.v', 'video_layout.v', 'text_renderer.v', 'status_panel_line_renderer.v', 'status_panel_banked_protocol.v', 'status_panel_banked_memory.v', 'main_text_memory.v', 'spectrum_text_renderer.v', 'spectrum_text_memory.v', 'spectrum_payload_memory.v', 'gowin_ram16_sim_model.v', 'box_renderer.v', 'logo_renderer.v', 'spectrum_renderer.v', 'spectrum_buffer.v', 'spectrum_protocol.v', 'tmds.v', 'uart_rx.v', 'uart_ascii_gate.v', 'uart_tx.v', 'device_id_response.v', 'uart_activity_led.v', 'callsign_protocol.v') },
     @{ Top = 'sdram_selftest_sim'; Files = @('sdram_selftest_sim.v', 'sdram_selftest.v') },
@@ -49,7 +59,9 @@ $simulations = @(
 )
 foreach ($simulation in $simulations) {
     $output = "build\$($simulation.Top).vvp"
-    & iverilog -g2012 -s $simulation.Top -o $output $simulation.Files
+    $files = $simulation.Files
+    if ($files -contains 'waterfall_buffers.v') { $files += $GowinSdpbModel }
+    & iverilog -g2012 -s $simulation.Top -o $output $files
     if ($LASTEXITCODE -ne 0) { throw "Icarus compilation failed: $($simulation.Top)" }
     & vvp $output
     if ($LASTEXITCODE -ne 0) { throw "Simulation failed: $($simulation.Top)" }

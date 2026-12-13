@@ -1,5 +1,29 @@
 # Raport implementacji wodospadu SDR
 
+## Jawny odczyt bufora linii BSRAM
+
+Bufor linii wykorzystuje dwa jawne prymitywy Gowin `SDPB` o szerokości
+16 bitów i głębokości 1024 słów, każdy z `READ_MODE=0` (BYPASS).
+Bank i adres słowa są próbkowane przez pamięć na zboczu `pixel_clk`,
+a wybór bajtu jest rejestrowany na tym samym zboczu. Istniejące
+wyrównanie `valid` i opóźnienie renderera pozostają bez zmian.
+Przy zapisie oba bajty każdego bloku są włączone. Interfejs pozostaje
+jednotaktowy, bez zmiany SDRAM lub zegarów.
+
+`simulate.ps1` pobiera moduł `SDPB` z lokalnej biblioteki symulacyjnej
+Gowin; opcjonalny parametr `-GowinIde` wskazuje instalację. Testy
+sprawdzają obie linie po 1152 piksele, granice słów, banki, kolejność,
+wyjście RGB oraz bramkowanie `valid`. `build.ps1` eksportuje również
+netlistę symulacyjną po routingu dla kontroli parametrów prymitywów.
+
+Build Gowin z 2026-12-13: oba prymitywy bufora linii w netliście `.vo`
+mają `READ_MODE=1'b0`; bufor zajmuje dwa BSRAM, a cały projekt 44/46,
+bez wzrostu względem poprzedniego buildu. Częstotliwość maksymalna
+`pixel_clk` po routingu wyniosła 88,496 MHz przy wymaganych 74,250 MHz;
+TNS setup i hold wynosi 0. Wynik nie dowodzi timingu fizycznego SDRAM.
+Zgodność ze sprzętem i usunięcie artefaktów wymagają testu na płytce:
+poprzedni tryb inferowanej pamięci nie został potwierdzony.
+
 ## Zakres i architektura
 
 Branch `feature/sdr-waterfall` utworzono z istniejącego commitu `b628329`
